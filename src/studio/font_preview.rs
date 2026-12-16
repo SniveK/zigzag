@@ -59,13 +59,29 @@ fn paint(face: &ttf_parser::Face, gids: &[ttf_parser::GlyphId], px: f32) -> Opti
     // (A script's swashes reach past its advances and ascender: the
     // picture holds all of the ink.)
     let b = path.bounds();
-    let (w, h) = (b.right().max(pen.x).ceil(), b.bottom().max(asc - desc).ceil());
+    let (dx, dy) = (-b.left().min(0.0), -b.top().min(0.0));
+    let (w, h) = ((b.right().max(pen.x) + dx).ceil(), (b.bottom().max(asc - desc) + dy).ceil());
     let mut pm = tiny_skia::Pixmap::new(w.max(1.0) as u32, h.max(1.0) as u32)?;
     let mut paint = tiny_skia::Paint::default();
     paint.set_color(tiny_skia::Color::WHITE);
     paint.anti_alias = true;
-    let shift = tiny_skia::Transform::from_translate(-b.left().min(0.0), -b.top().min(0.0));
+    let shift = tiny_skia::Transform::from_translate(dx, dy);
     pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, shift, None);
+    // Single-line embroidery fonts retrace their strokes, enclosing no
+    // area. Outline those paths so their names remain visible in the menu.
+    let visible = |pm: &tiny_skia::Pixmap| pm.pixels().iter().any(|p| p.alpha() > 0);
+    if !visible(&pm) {
+        let stroke = tiny_skia::Stroke {
+            width: (px * 0.045).max(1.0),
+            line_cap: tiny_skia::LineCap::Round,
+            line_join: tiny_skia::LineJoin::Round,
+            ..Default::default()
+        };
+        pm.stroke_path(&path, &paint, &stroke, shift, None);
+        if !visible(&pm) {
+            return None;
+        }
+    }
     Some(egui::ColorImage::from_rgba_premultiplied(
         [pm.width() as usize, pm.height() as usize],
         pm.data(),
@@ -170,6 +186,16 @@ mod tests {
         assert!(w > h && h >= 20, "{w}x{h}");
         assert!(image.pixels.iter().any(|p| p.a() > 0), "some ink");
         assert!(drawn("No Such Font Anywhere", "No Such Font Anywhere", 32.0).is_none());
+    }
+
+    #[test]
+    fn single_line_fonts_have_visible_menu_names() {
+        for family in [
+            "Hershey Sans", "Hershey Script", "EMS Allure", "EMS Readability", "EMS Tech", "Relief SingleLine",
+        ] {
+            let image = drawn(family, family, 32.0).unwrap_or_else(|| panic!("{family}"));
+            assert!(image.pixels.iter().any(|p| p.a() > 64), "{family}");
+        }
     }
 
     #[test]

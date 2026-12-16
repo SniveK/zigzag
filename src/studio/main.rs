@@ -274,21 +274,16 @@ fn main() -> eframe::Result {
     std::thread::spawn(|| {
         zigzag::svg::fontdb();
     });
-    if headless && !settings::Prefs::load().ai {
-        eprintln!("{}", ai::OFF);
-        std::process::exit(1);
-    }
     if headless {
-        // No window: the same tools, on a document only the agent sees.
-        let mut studio = app::Studio::with_file(paths.into_iter().next(), select);
-        studio.load_machines();
-        // A file on the command line was planned before loading the machine.
-        // There is no window update to bring it in line before the first tool.
-        studio.follow_app_machine();
-        if studio.ed.dirty {
-            studio.replan();
+        let prefs = settings::Prefs::load();
+        if !prefs.ai {
+            eprintln!("{}", ai::OFF);
+            std::process::exit(1);
         }
-        studio.prefs = settings::Prefs::load();
+        let mut studio = app::Studio::with_file(None, None);
+        studio.prefs = prefs;
+        studio.load_machines();
+        studio.start_headless(paths.into_iter().next(), select);
         studio.apply_agent_log();
         let instructions = format!(
             "{} Headless: no one is watching this document and nothing is kept unless you save or export it.",

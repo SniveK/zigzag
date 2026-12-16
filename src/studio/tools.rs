@@ -1910,6 +1910,20 @@ impl zigzag::editor::tools::agent::Agent for Studio {
 }
 
 impl Studio {
+    /// Load a command-line file only after loading the machine list. A
+    /// stitch file picks its smallest fitting hoop once, as it opens.
+    pub(crate) fn start_headless(&mut self, path: Option<PathBuf>, select: Option<usize>) {
+        self.start_with(path.as_slice(), select, false);
+        self.prepare_tool_document();
+    }
+
+    /// There may be no window frame before the next tool reads the plan.
+    fn prepare_tool_document(&mut self) {
+        self.follow_app_machine();
+        self.apply_limits();
+        self.replan_soon();
+    }
+
     /// Run one MCP tool against the live document
     /// (`zigzag::editor::tools::agent::run_tool`), with the window told and
     /// answered.
@@ -2037,8 +2051,7 @@ impl Studio {
                     let doc = Document::open(&p).map_err(|e| format!("{e:#}"));
                     doc.map(|d| {
                         self.open_document(d);
-                        self.follow_app_machine();
-                        self.replan_soon();
+                        self.prepare_tool_document();
                         ToolResult::json(&self.design_json())
                     })
                 }
@@ -2067,8 +2080,7 @@ impl Studio {
                 match i {
                     Some(i) => {
                         self.switch_tab(i);
-                        self.follow_app_machine();
-                        self.replan_soon();
+                        self.prepare_tool_document();
                         Ok(ToolResult::json(&self.documents_json()))
                     }
                     None => Err(format!(
@@ -2083,7 +2095,7 @@ impl Studio {
             }
             "new_document" => {
                 self.new_tab();
-                self.replan_soon();
+                self.prepare_tool_document();
                 Ok(ToolResult::json(&self.documents_json()))
             }
             "get_annotations" => self.tool_get_annotations(),
@@ -6158,6 +6170,66 @@ mod tests {
         assert_eq!(s.active_tab(), 1);
         assert!(s.ed.doc.shapes.is_empty(), "live doc is the new tab's");
         assert_eq!(s.tabs.list[0].doc.shapes.len(), 4);
+    }
+
+    #[test]
+    fn headless_startup_and_open_choose_the_same_machine_file_hoop() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="220mm" height="220mm" viewBox="0 0 220 220">
+          <path id="frame_run" d="M5 5 H8 V215 H5 Z" stroke="#000" fill="none"/>
+        </svg>"##;
+        let plan = Document::from_svg(svg, "tall", None).unwrap().plan();
+        let path = std::env::temp_dir().join(format!("zigzag-tall-{}.dst", std::process::id()));
+        std::fs::write(&path, zigzag::formats::dst::write_dst(&plan)).unwrap();
+        for startup in [true, false] {
+            let mut s = Studio::with_file(None, None);
+            s.ws.machines.current = Some("brother-innov-is-f580".into());
+            s.prefs.limits.hoop_room = 8.0;
+            s.start_on_machine();
+            s.start_headless(startup.then(|| path.clone()), Some(0));
+            if !startup {
+                ok(s.run_tool("open_file", &json!({"path": path})));
+            } else {
+                assert!(s.ed.selected.is_some());
+            }
+            assert_eq!(s.ed.doc.settings.hoop, (130., 300.));
+            assert_eq!(s.ed.limits.hoop_room, 8.);
+            assert_eq!(s.ed.limits.longest_stitch, 12.);
+            assert!(!s.ed.modified);
+            assert!(!s.ed.dirty);
+            let report = s.run_tool("check_design", &json!({}));
+            assert!(!report.is_error && !text(&report).contains("too-big"), "{report:?}");
+        }
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn headless_checks_use_saved_limits_and_the_selected_format() {
+        let mut s = Studio::with_file(None, None);
+        s.ws.machines.current = Some("brother-4x4".into());
+        s.prefs.limits.hoop_room = 8.0;
+        let path = std::env::temp_dir().join(format!("zigzag-limits-{}.svg", std::process::id()));
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="220mm" height="220mm" viewBox="0 0 220 220" data-zigzag="hoop=220x220">
+          <path id="line_manual" d="M65 110 H77.05 89.1 101.15 113.2 125.25 137.3 149.35 155" stroke="#123672" fill="none"/>
+        </svg>"##;
+        std::fs::write(&path, svg).unwrap();
+        let opened = ok(s.run_tool("open_file", &json!({ "path": path })));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(opened["document"]["check_limits_mm"]["hoop_room"], 8.0);
+        let report = text(&s.run_tool("check_design", &json!({})));
+        assert!(report.contains("too long") && report.contains("hoop's edge"), "{report}");
+        ok(s.run_tool("set_document", &json!({"machine":"viking-designer-epic-3"})));
+        assert_eq!(s.ed.limits.longest_stitch, 25.5);
+        assert_eq!(text(&s.run_tool("check_design", &json!({}))), "No problems found.");
+        ok(s.run_tool("undo", &json!({})));
+        assert_eq!(s.ed.limits.longest_stitch, 12.0);
+        ok(s.run_tool("redo", &json!({})));
+        assert_eq!(s.ed.limits.longest_stitch, 25.5);
+        ok(s.run_tool("new_document", &json!({})));
+        s.ws.machines.current = Some("brother-4x4".into());
+        ok(s.run_tool("switch_document", &json!({"index":0})));
+        assert_eq!(s.ed.limits.longest_stitch, 12.0);
+        assert_eq!(s.ed.limits.hoop_room, 8.0);
+        assert!(text(&s.run_tool("check_design", &json!({}))).contains("too long"));
     }
 
     #[test]

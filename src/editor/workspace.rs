@@ -536,6 +536,9 @@ impl Workspace {
 
     /// Plan the stitches here and now, for the window to follow.
     pub fn replan(&mut self, ed: &mut Editor) {
+        // A machine change (including undo or batch rollback) can be
+        // checked in the same call, before the next window update.
+        ed.set_limits(self.machines.check_limits(&ed.doc.settings, ed.limits));
         let planned = ed.plan();
         self.planned = Some(planned);
     }

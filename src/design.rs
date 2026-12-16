@@ -40,6 +40,8 @@ pub struct Block {
 pub struct Design {
     pub name: String,
     pub blocks: Vec<Block>,
+    /// Imported VP3 thread records by output block.
+    pub vp3_threads: HashMap<usize, crate::formats::read::Vp3Thread>,
     /// Stitches each input shape contributed (same order as the input).
     pub per_shape: Vec<usize>,
     /// Input shape indices in the order they're sewn.
@@ -657,6 +659,8 @@ pub struct PlanOptions {
     /// (its place among the shapes) and where each of its glyphs is, in
     /// text order, with what it says. See [`LetterMark`].
     pub letters: Vec<(usize, Vec<LetterMark>)>,
+    /// Original VP3 threads by SVG element id.
+    pub vp3_threads: HashMap<String, crate::formats::read::Vp3Thread>,
     /// Sew each stretch of objects that follow one another in the same
     /// thread in a short travelling order rather than strictly as listed
     /// (see [`shorten_travel`]). What's sewn on top of what never changes.
@@ -683,6 +687,7 @@ impl Default for PlanOptions {
             travel_route: 500.0,
             limits: crate::limits::Limits::default(),
             letters: Vec::new(),
+            vp3_threads: HashMap::new(),
             short_travel: true,
             group_colors: true,
         }
@@ -5193,6 +5198,7 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
     let geometry = &cache.overlaps.as_ref().unwrap().1;
     let mut used = std::collections::HashSet::new();
     let mut design = Design {
+        vp3_threads: HashMap::new(),
         name: name.to_string(),
         blocks: Vec::new(),
         per_shape: vec![0; shapes.len()],
@@ -7226,6 +7232,19 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
     let mut k = keep.iter();
     design.stitch_shapes.retain(|_| *k.next().unwrap());
     design.blocks.retain(|b| !b.runs.is_empty());
+    // Recolouring or mixing different threads in a block makes the
+    // original record ambiguous. Fall back to a plain thread then.
+    if !opt.vp3_threads.is_empty() {
+        let thread = |i: &usize| opt.vp3_threads.get(&shapes[*i].id);
+        for (bi, indices) in design.block_shapes.iter().enumerate() {
+            if let Some(t) = indices.first().and_then(thread)
+                && t.color() == design.blocks[bi].color
+                && indices.iter().all(|i| thread(i) == Some(t))
+            {
+                design.vp3_threads.insert(bi, t.clone());
+            }
+        }
+    }
     design
 }
 

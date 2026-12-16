@@ -8,15 +8,19 @@ Linux tarball and the web package to the same release — one release page
 and one source tag for all platforms.
 Build products stay in the ignored `dist/` directory, outside Git history.
 
-The 0.1.25 cloud exporter was built from ZigZag `3b739254be` and deployed
-to dev and production on 16 December 2026. The first and repeated dev
-downloads of a two-thread multishade VP3 matched Studio byte for byte.
+The 0.1.25 cloud exporter was updated to ZigZag `d606977f9c` in
+zigzag-server `d8a12f7` on 16 December 2026. First and repeated dev
+downloads matched Studio byte for byte for both a multishade VP3 and
+two threads distinguished only by their catalog labels. The same module
+was then deployed to production.
 
 When the stitch plan format or machine writers change, update the pin
 in zigzag-server, rebuild the WebAssembly module and test a multishade
 VP3 download against a local export on dev before deploying to production.
-Older servers can accept the geometry on retry, but only the editable SVG
-keeps the thread records on those servers.
+With older servers, Studio retries without catalog labels first and
+then, if necessary, with geometry alone. The editable SVG retains the
+thread records. Upload a fresh plan from that SVG to restore metadata
+missing from an older cloud plan.
 
 ## Mac
 

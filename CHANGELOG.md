@@ -11,9 +11,10 @@
   keep the rungs with their sections. **Divide** separates the remaining
   sections of a path in sewing order. Cutting preserves fine running
   stitches and their thread information.
-- **VP3** import, editing, repair and export keep thread codes and
-  multishade records. Two placed files can share a display color and
-  still require a thread change. Cloud plans carry both thread records.
+- **VP3** import, editing, repair and export keep thread codes, shades,
+  brands, names and catalog numbers. Cloud plans carry that information
+  too. Opening a file keeps close trims and same-thread stops, reads
+  each design and warns if the file is incomplete.
 - The machine list is alphabetical and includes the **Brother Innov-is
   750E** with single-position hoops and PES export. Headless planning
   uses the selected machine's hoop and limits. Studio and agent previews

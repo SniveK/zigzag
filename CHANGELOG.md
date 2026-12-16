@@ -9,6 +9,9 @@
   and rulers as long as the design, on A4 or Letter, saved as a PDF to
   print at actual size. Agents can make the same sheet by exporting as
   template.
+- The font menu shows each font's name set in that font, so you can
+  see what a font looks like before picking it. A symbol font, whose
+  name it can't spell, shows a few of its glyphs beside the name.
 
 ## 0.1.24 — 2026-12-15
 

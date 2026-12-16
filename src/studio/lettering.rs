@@ -374,9 +374,29 @@ pub(crate) fn font_list(
         reveal = true;
     }
     let p = crate::theme::pal_ui(ui);
+    let row_h = ui.spacing().interact_size.y;
+    let em = row_h * ui.ctx().pixels_per_point();
     for item in listed {
         let here = item.have == Have::Here;
-        let label = if here {
+        // A font here is shown by its name set in itself; one with no
+        // letters for its name (a symbol font), by its name and some of
+        // its glyphs. (Only for rows in view: each is read from its file.)
+        let in_view = ui.is_rect_visible(egui::Rect::from_min_size(
+            ui.cursor().min,
+            egui::vec2(ui.available_width(), row_h),
+        ));
+        let (named, sampled) = if here && !item.bx && in_view {
+            match crate::font_preview::picture(ui, &item.name, em, false) {
+                Some(None) => (None, crate::font_preview::picture(ui, &item.name, em, true).flatten()),
+                named => (named.flatten(), None),
+            }
+        } else {
+            (None, None)
+        };
+        let label = if named.is_some() {
+            // (The name is still the row's text, for screen readers.)
+            egui::RichText::new(&item.name).color(egui::Color32::TRANSPARENT)
+        } else if here {
             egui::RichText::new(&item.name)
         } else {
             egui::RichText::new(&item.name).color(p.secondary)
@@ -409,6 +429,28 @@ pub(crate) fn font_list(
         }
         if item.embroidery {
             crate::icons::paint(ui.painter(), mark(x), crate::icons::Icon::Stitch, p.secondary);
+            x -= side + 4.0;
+        }
+        let marks = r.rect.with_max_x(x + side);
+        let ink = ui.style().interact_selectable(&r, *font == item.name).text_color();
+        // A picture at the row's height (less a little), its left at `x`
+        // or its right at `-x`, cut off at `clip`.
+        let show = |tex: &egui::TextureHandle, x: f32, clip: egui::Rect| {
+            let [w, h] = tex.size().map(|v| v as f32);
+            let ht = (h / ui.ctx().pixels_per_point()).min(r.rect.height() - 2.0);
+            let size = egui::vec2(w / h * ht, ht);
+            let left = if x < 0.0 { -x - size.x } else { x };
+            let at = egui::Rect::from_min_size(egui::pos2(left, r.rect.center().y - ht / 2.0), size);
+            let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+            ui.painter()
+                .with_clip_rect(clip.intersect(ui.clip_rect()))
+                .image(tex.id(), at, uv, ink);
+        };
+        if let Some(tex) = &named {
+            show(tex, r.rect.left() + ui.spacing().button_padding.x, marks);
+        }
+        if let Some(tex) = &sampled {
+            show(tex, -(x + side), marks);
         }
         let bx = here && item.bx;
         let r = match (here, item.embroidery) {

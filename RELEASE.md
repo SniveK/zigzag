@@ -8,6 +8,12 @@ Linux tarball and the web package to the same release — one release page
 and one source tag for all platforms.
 Build products stay in the ignored `dist/` directory, outside Git history.
 
+For 0.1.25, rebuild the zigzag-server export module with the updated
+`formats::plan` reader before distributing Studio. Test a multishade VP3
+by comparing a cloud download with a local export. Older servers can still
+receive the geometry on retry, but only the editable SVG keeps the thread
+records on those servers.
+
 ## Mac
 
 ### One-time setup

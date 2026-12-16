@@ -7,11 +7,12 @@
 //! Little-endian:
 //!
 //! ```text
-//! "ZZPLAN" u8 version (1) u8 flags (1: planned from shapes)
+//! "ZZPLAN" u8 version (1) u8 flags (1: planned from shapes, 2: VP3 threads)
 //! u32 name length, name (UTF-8)
 //! u8 lock style (0 none, 1 back, 2 triangle), f64 lock mm, u32 lock count
 //! f64 shortest stitch (units)
 //! u32 blocks; each: u8 r, g, b, u32 runs; each: u8 trim before, u32 points, (f64 x, f64 y)…
+//! if flag 2: for each block, u32 byte count (0 if absent), numeric VP3 thread bytes
 //! ```
 //!
 //! A design planned from shapes ties off before a jump it leaves uncut (an
@@ -36,6 +37,9 @@ const MAX_POINTS: usize = 5_000_000;
 const MAX_COORD: f64 = 100_000.0;
 /// Planned from shapes (see the module's notes).
 const FROM_SHAPES: u8 = 1;
+/// Keep the original geometry layout for stitch players that stop reading
+/// after the last block. Plans without VP3 records stay byte-identical.
+const VP3_THREADS: u8 = 2;
 
 /// The plan file for a planned design and the settings it's exported with.
 pub fn write(d: &Design, opt: &ExportOptions) -> Vec<u8> {
@@ -47,7 +51,13 @@ pub fn write(d: &Design, opt: &ExportOptions) -> Vec<u8> {
         .sum();
     let mut o = Vec::with_capacity(64 + d.name.len() + points * 16);
     o.extend_from_slice(MAGIC);
-    let flags = if d.stitch_shapes.is_empty() { 0 } else { FROM_SHAPES };
+    let mut flags = if d.stitch_shapes.is_empty() { 0 } else { FROM_SHAPES };
+    let thread = |i: usize| {
+        d.vp3_threads.get(&i).filter(|t| t.color() == d.blocks[i].color)
+    };
+    if !d.vp3_threads.is_empty() && (0..d.blocks.len()).any(|i| thread(i).is_some()) {
+        flags |= VP3_THREADS;
+    }
     o.extend_from_slice(&[VERSION, flags]);
     o.extend_from_slice(&(d.name.len() as u32).to_le_bytes());
     o.extend_from_slice(d.name.as_bytes());
@@ -70,6 +80,13 @@ pub fn write(d: &Design, opt: &ExportOptions) -> Vec<u8> {
                 o.extend_from_slice(&p.x.to_le_bytes());
                 o.extend_from_slice(&p.y.to_le_bytes());
             }
+        }
+    }
+    if flags & VP3_THREADS != 0 {
+        for i in 0..d.blocks.len() {
+            let record = thread(i).map_or(&[][..], super::read::Vp3Thread::bytes);
+            o.extend_from_slice(&(record.len() as u32).to_le_bytes());
+            o.extend_from_slice(record);
         }
     }
     o
@@ -122,7 +139,8 @@ pub fn read(bytes: &[u8]) -> Result<(Design, ExportOptions)> {
     if v != VERSION {
         bail!("plan file version {v} (this reads {VERSION})");
     }
-    let from_shapes = r.u8()? & FROM_SHAPES != 0;
+    let flags = r.u8()?;
+    let from_shapes = flags & FROM_SHAPES != 0;
     let n = r.count(1)?;
     let name = String::from_utf8(r.take(n)?.to_vec())?;
     let style = match r.u8()? {
@@ -180,6 +198,18 @@ pub fn read(bytes: &[u8]) -> Result<(Design, ExportOptions)> {
         }
         blocks.push(Block { color, runs });
     }
+    let mut vp3_threads = std::collections::HashMap::new();
+    if flags & VP3_THREADS != 0 {
+        for (i, block) in blocks.iter().enumerate() {
+            let len = r.count(1)?;
+            if len != 0 {
+                let thread = super::read::Vp3Thread::new(r.take(len)?)
+                    .filter(|t| t.color() == block.color)
+                    .ok_or_else(|| anyhow::anyhow!("invalid VP3 thread in stitch plan"))?;
+                vp3_threads.insert(i, thread);
+            }
+        }
+    }
     if r.at != bytes.len() {
         bail!("the plan file has more after its end");
     }
@@ -192,10 +222,22 @@ pub fn read(bytes: &[u8]) -> Result<(Design, ExportOptions)> {
     let d = Design {
         name,
         blocks,
+        vp3_threads,
         stitch_shapes,
         ..Design::default()
     };
     Ok((d, ExportOptions { lock, min_stitch }))
+}
+
+/// For an older cloud exporter which only reads the geometry. Never
+/// truncate an unrecognized or damaged plan to make it look valid.
+pub(crate) fn without_vp3_threads(bytes: &[u8]) -> Option<Vec<u8>> {
+    if bytes.get(7)? & VP3_THREADS == 0 {
+        return None;
+    }
+    let (mut design, opt) = read(bytes).ok()?;
+    design.vp3_threads.clear();
+    Some(write(&design, &opt))
 }
 
 #[cfg(test)]

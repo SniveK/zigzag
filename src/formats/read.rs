@@ -93,7 +93,7 @@ pub struct Vp3Thread(Vec<u8>);
 pub const VP3_ATTR: &str = "data-zigzag-vp3";
 
 impl Vp3Thread {
-    fn new(bytes: &[u8]) -> Option<Self> {
+    pub(super) fn new(bytes: &[u8]) -> Option<Self> {
         let count = usize::from(*bytes.first()?);
         (count > 0 && bytes.len() == 4 + count * 6).then(|| Self(bytes.to_vec()))
     }
@@ -1049,6 +1049,9 @@ pub fn import_svg(f: &StitchFile, ext: &str, group: Option<&str>) -> String {
 }
 
 fn to_svg_in_group(f: &StitchFile, group: Option<&str>, preserve_changes: bool) -> String {
+    // Two VP3 threads may share the first shade yet differ in later
+    // shades, type or weight. Keep their stops before grouping by RGB.
+    let preserve_changes = preserve_changes || f.blocks.iter().any(|b| b.vp3.is_some());
     let mut b = crate::geom::Bounds::empty();
     for p in f.blocks.iter().flat_map(|b| b.runs.iter().flatten()) {
         b.add(*p);
@@ -1550,6 +1553,85 @@ mod tests {
             shape.color = [4, 5, 6];
         }
         assert!(reopened.plan().vp3_threads.is_empty());
+    }
+
+    #[test]
+    fn vp3_changes_survive_matching_first_shades() {
+        use crate::document::{Document, Placement};
+        // Two runs in the first block, then the same displayed colour
+        // with a different second shade and weight.
+        let mut d = sample();
+        d.blocks[1].color = d.blocks[0].color;
+        for i in 0..2 {
+            let bytes = [2, 1, 237, 23, 31, 2, 0, 90, i, 85, 163, 3, 1, 42, 7, 30 + i];
+            d.vp3_threads.insert(i as usize, Vp3Thread::new(&bytes).unwrap());
+        }
+        let input = more::write_vp3(&d).unwrap();
+        let file = read_stitch_file(&input, "vp3").unwrap();
+        let opened = Document::from_svg(&import_svg(&file, "vp3", None), "t", None).unwrap();
+        let mut placed = Document::empty();
+        placed.place_stitch_file(&input, "vp3", "t", Placement::default()).unwrap();
+        for doc in [opened, placed] {
+            let saved = doc.to_svg().unwrap();
+            let reopened = Document::from_svg(&saved, "t", None).unwrap();
+            for plan in [doc.plan(), reopened.plan()] {
+                assert_eq!(plan.blocks.len(), 2);
+                assert_eq!(plan.vp3_threads, d.vp3_threads);
+                let out = more::write_vp3(&plan).unwrap();
+                let back = read_stitch_file(&out, "vp3").unwrap();
+                assert_eq!(back.blocks.len(), 2);
+                for (i, b) in back.blocks.iter().enumerate() {
+                    assert_eq!(b.vp3.as_ref(), d.vp3_threads.get(&i));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn vp3_repair_joins_only_identical_threads_and_reindexes_later_records() {
+        use crate::formats::repair;
+        let mut d = sample();
+        d.blocks = vec![d.blocks[0].clone(); 4];
+        let record = |weight| Vp3Thread::new(&[1, 0, 237, 23, 31, 0, 0, 0, 7, weight]).unwrap();
+        for (i, w) in [30, 30, 40, 50].into_iter().enumerate() {
+            d.vp3_threads.insert(i, record(w));
+        }
+        let input = more::write_vp3(&d).unwrap();
+        let checked = repair::check(&input, "vp3").unwrap();
+        assert_eq!(checked.original.vp3_threads, d.vp3_threads);
+        let fixed = read_stitch_file(&checked.write("vp3").unwrap(), "vp3").unwrap();
+        assert_eq!(fixed.blocks.len(), 3);
+        for (b, w) in fixed.blocks.iter().zip([30, 40, 50]) {
+            assert_eq!(b.vp3, Some(record(w)));
+        }
+    }
+
+    #[test]
+    fn vp3_numeric_threads_survive_a_plan_file() {
+        use crate::formats::{ExportOptions, plan};
+        let mut d = sample();
+        let opt = ExportOptions::default();
+        let plain = plan::write(&d, &opt);
+        let record = Vp3Thread::new(&[2, 1, 10, 85, 163, 2, 0, 90, 0, 0, 0, 1, 0, 2, 7, 30]).unwrap();
+        d.vp3_threads.insert(1, record);
+        let bytes = plan::write(&d, &opt);
+        let (back, _) = plan::read(&bytes).unwrap();
+        assert_eq!(more::write_vp3(&back).unwrap(), more::write_vp3(&d).unwrap());
+        assert_eq!(plan::write(&back, &opt), bytes);
+        assert!(plan::read(&plain).unwrap().0.vp3_threads.is_empty());
+        for n in plain.len()..bytes.len() {
+            assert!(plan::read(&bytes[..n]).is_err());
+        }
+        // The first block has no record. The second has a four-byte
+        // length before its shade count, transition and first RGB.
+        let mut damaged = bytes.clone();
+        damaged[plain.len() + 8] = 255;
+        assert!(plan::read(&damaged).is_err());
+        let mut mismatched = bytes;
+        mismatched[plain.len() + 10] ^= 1;
+        assert!(plan::read(&mismatched).is_err());
+        d.blocks[1].color = [1, 2, 3];
+        assert!(plan::read(&plan::write(&d, &opt)).unwrap().0.vp3_threads.is_empty());
     }
 
     #[test]

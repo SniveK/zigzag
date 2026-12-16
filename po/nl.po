@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "Voeg tekst toe…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "Lettertypeverkenner…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "Tekst op pad"
 
@@ -583,15 +587,15 @@ msgstr "Zet om in tekst"
 msgid "View"
 msgstr "Weergave"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "Zoom in"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "Zoom uit"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "Zoom passend"
 
@@ -2974,7 +2978,7 @@ msgstr "Breedte"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "Breedte van de satijnkolom. Houd die onder {limit}."
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "Enkel"
 
@@ -3821,7 +3825,7 @@ msgstr "Account"
 msgid "Screen name"
 msgstr "Schermnaam"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Annuleer"
 
@@ -6922,6 +6926,118 @@ msgstr "Maak los: de groep als eigen gereedschapsbalk"
 msgid "Close {group}"
 msgstr "Sluit {group}"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "Hallo"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "Kan belettering niet bijwerken: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "Voorbeeldtekst"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "Typ een woord"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "Zoek lettertypen"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "Naam lettertype"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "Categorie"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "Alle lettertypen"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "Met schreef"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "Schreefloos"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "Handschrift"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "Decoratief"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "Vaste breedte"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "Borduurletters"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "Lettertypeverkenner"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "Naast elkaar"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "Lettertype gebruiken"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "Ontbrekende tekens"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "Sleep om de weergave te verschuiven"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "steken"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "Alleen tekst"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "Letterhoogte"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "Lettertypecategorieën laden…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "Geen overeenkomende lettertypen"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "Normaal"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "Vet"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "Cursief"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "Vet cursief"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "Er is geen map om lettertypen in te bewaren"
@@ -7327,10 +7443,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "Ruimte tussen de letters bij de cursor, of de geselecteerde ({keys} bij de cursor)"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "Zoek lettertypen"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BX-lettertype: de letters worden geborduurd zoals ze gedigitaliseerd zijn"
 
@@ -7349,10 +7461,6 @@ msgstr "Wordt van zigzag.diy gedownload als je het kiest"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "De letters zijn {size} hoog gedigitaliseerd: zo ver daarvan worden de steken te lang of te dicht."
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "Kan belettering niet bijwerken: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7374,21 +7482,9 @@ msgstr "Lettertypen toevoegen"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "Een lettertypebestand toevoegen: BX, TTF of OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "Vet"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "Cursief"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "Hoogte"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "Letterhoogte"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8874,10 +8970,6 @@ msgstr "Voor"
 #: src/studio/review.rs
 msgid "After"
 msgstr "Na"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "Naast elkaar"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11713,10 +11805,6 @@ msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "{n} garenwissel"
 msgstr[1] "{n} garenwissels"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "Sleep om de weergave te verschuiven"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

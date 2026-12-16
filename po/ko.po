@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "텍스트 추가…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "글꼴 탐색기…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "패스 상의 문자"
 
@@ -583,15 +587,15 @@ msgstr "텍스트로 변환"
 msgid "View"
 msgstr "보기"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "확대"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "축소"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "화면에 맞추기"
 
@@ -2956,7 +2960,7 @@ msgstr "폭"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "새틴 열의 폭. {limit} 미만으로 유지하십시오."
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "1회"
 
@@ -3772,7 +3776,7 @@ msgstr "계정"
 msgid "Screen name"
 msgstr "표시 이름"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "취소"
 
@@ -6838,6 +6842,118 @@ msgstr "떼어내기: 그룹을 별도의 도구 막대로"
 msgid "Close {group}"
 msgstr "{group} 닫기"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "안녕하세요"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "레터링을 업데이트할 수 없습니다: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "미리 볼 텍스트"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "단어 입력"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "서체 검색"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "글꼴 이름"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "분류"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "모든 글꼴"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "세리프"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "산세리프"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "필기체"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "장식체"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "고정폭"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "자수용"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "글꼴 탐색기"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "나란히"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "글꼴 사용"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "누락된 글자"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "드래그하여 화면 이동"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "땀"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "글자만"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "글자 높이"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "글꼴 분류 읽는 중…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "일치하는 글꼴이 없습니다"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "보통"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "볼드"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "이탤릭"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "굵은 기울임꼴"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "서체를 보관할 폴더가 없습니다"
@@ -7231,10 +7347,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "커서 위치 또는 선택한 글자 사이의 간격(커서 위치에서 {keys})"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "서체 검색"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BX 서체: 글자는 디지타이징된 그대로 수놓아집니다"
 
@@ -7253,10 +7365,6 @@ msgstr "선택하면 zigzag.diy에서 다운로드"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "글자는 높이 {size}로 디지타이징되었습니다. 이만큼 달라지면 땀이 늘어나거나 촘촘해집니다."
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "레터링을 업데이트할 수 없습니다: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7278,21 +7386,9 @@ msgstr "서체 추가"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "서체 파일 추가: BX, TTF 또는 OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "볼드"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "이탤릭"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "높이"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "글자 높이"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8760,10 +8856,6 @@ msgstr "이전"
 #: src/studio/review.rs
 msgid "After"
 msgstr "이후"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "나란히"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11576,10 +11668,6 @@ msgstr[0] "모양 {n}개"
 msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "실 교체 {n}회"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "드래그하여 화면 이동"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

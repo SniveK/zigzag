@@ -2023,11 +2023,11 @@ impl Studio {
                     if variants { tr("Original") } else { tr("Before") }.into(),
                     &t.before.design,
                     t.before.generation,
-                    2,
+                    4,
                 ),
                 Pane::After => {
                     let a = t.after.as_ref().unwrap_or(&t.before);
-                    (tr("After").into(), &a.design, a.generation, 3)
+                    (tr("After").into(), &a.design, a.generation, 5)
                 }
                 Pane::Variant(i) => {
                     let v = &t.variants[i];
@@ -2035,7 +2035,7 @@ impl Studio {
                         format!("{} · {}", letter(i), v.label),
                         &v.design,
                         v.generation,
-                        3 + i,
+                        5 + i,
                     )
                 }
                 Pane::Live => (

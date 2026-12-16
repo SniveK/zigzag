@@ -1,0 +1,1425 @@
+//! Compare installed lettering in isolation. Opening, searching and previewing
+//! never mutate the document. Only Use Font commits a change.
+mod preview;
+
+use crate::app::Studio;
+use crate::canvas::{self, View};
+use crate::cloth_view::{self, Ground};
+use crate::fonts::{FontItem, Have};
+use crate::icons::Icon;
+use crate::preview_zoom::PreviewZoom;
+use crate::{dialog, theme, units};
+use eframe::egui::{self, Align, Align2, FontId, Rect, Sense, TextureHandle, Vec2, pos2, vec2};
+use preview::{Sample, Worker};
+use std::collections::{HashMap, VecDeque};
+use std::sync::mpsc;
+use zigzag::document::{Settings, TextSpec};
+use zigzag::params::Params;
+use zigzag::svg::{self, FontLike};
+use zigzag::{i18n::tr, tr};
+
+const REQUEST: &str = "explore-fonts";
+const KEEP: usize = 48;
+
+pub(crate) fn request(ui: &egui::Ui, uid: Option<usize>) {
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(egui::Id::unique(REQUEST), uid));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Key {
+    row: usize,
+    style: usize,
+    height: u64,
+    revision: u64,
+}
+
+struct Row {
+    font: FontItem,
+    search: String,
+    styles: [bool; 4],
+    style: usize,
+    height: f64,
+    category: Option<Category>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Category {
+    All,
+    Serif,
+    Sans,
+    Script,
+    Display,
+    Mono,
+    Embroidery,
+}
+
+impl Category {
+    fn known(s: &str) -> Option<Self> {
+        Some(match s {
+            "serif" => Self::Serif,
+            "sans" | "sans-serif" => Self::Sans,
+            "handwriting" | "script" => Self::Script,
+            "display" => Self::Display,
+            "monospace" => Self::Mono,
+            _ => return None,
+        })
+    }
+
+    fn local(name: &str) -> Option<Self> {
+        Some(match svg::font_like(name)? {
+            FontLike::Serif => Self::Serif,
+            FontLike::Sans => Self::Sans,
+            FontLike::Mono => Self::Mono,
+            FontLike::Script => Self::Script,
+        })
+    }
+}
+
+struct Picture {
+    texture: TextureHandle,
+    outline: Option<std::sync::Arc<zigzag::document::lettering::thumbnail::Thumbnail>>,
+    width: f64,
+    height: f64,
+}
+
+struct Detail {
+    design: zigzag::design::Design,
+    generation: u64,
+}
+
+struct Previews {
+    visible: Vec<Key>,
+    first_row: usize,
+    ahead: Vec<Key>,
+    quick: Worker<preview::Thumbnail, preview::Pass>,
+    full: Worker<zigzag::design::Design>,
+    pictures: VecDeque<(Key, Option<Picture>)>,
+    details: Vec<(Key, Option<Detail>)>,
+}
+
+impl Previews {
+    fn new(ctx: &egui::Context) -> Self {
+        Self {
+            visible: Vec::new(),
+            first_row: 0,
+            ahead: Vec::new(),
+            quick: Worker::new(ctx, preview::thumbnail),
+            full: Worker::new(ctx, preview::plan),
+            pictures: VecDeque::new(),
+            details: Vec::new(),
+        }
+    }
+
+    fn poll(&mut self, ctx: &egui::Context, revision: u64, shown: &[Key]) {
+        while let Some((key, image)) = self.quick.take() {
+            if key.revision != revision {
+                continue;
+            }
+            let picture = image.map(|t| Picture {
+                texture: ctx.load_texture(
+                    "lettering sample",
+                    t.image,
+                    egui::TextureOptions::LINEAR,
+                ),
+                outline: t.outline,
+                width: t.width_mm,
+                height: t.height_mm,
+            });
+            self.pictures.retain(|(k, _)| *k != key);
+            self.pictures.push_front((key, picture));
+            self.pictures.truncate(KEEP);
+        }
+        self.details.retain(|(k, _)| shown.contains(k));
+        while let Some((key, design)) = self.full.take() {
+            if !shown.contains(&key) {
+                continue;
+            }
+            self.details.push((
+                key,
+                design.map(|design| Detail {
+                    design,
+                    // Both panes may finish on the same frame. Give
+                    // each its own mesh even when switching back to Single.
+                    generation: ctx.cumulative_frame_nr().wrapping_mul(2)
+                        + u64::from(shown.first() != Some(&key)),
+                }),
+            ));
+        }
+    }
+}
+
+pub(crate) struct Explorer {
+    tab: usize,
+    uid: Option<usize>,
+    base: TextSpec,
+    params: Option<Params>,
+    settings: Settings,
+    rows: Vec<Row>,
+    chosen: usize,
+    other: Option<usize>,
+    active_right: bool,
+    zoom: [PreviewZoom; 2],
+    word: String,
+    revision: u64,
+    search: String,
+    category: Category,
+    classifying: Option<mpsc::Receiver<(usize, Option<Category>)>>,
+    classified: bool,
+    previews: Option<Previews>,
+    changed_at: f64,
+}
+
+impl Studio {
+    pub(crate) fn open_font_explorer(&mut self) {
+        let uid = if self.lettering.new.is_some() {
+            None
+        } else {
+            self.sel_index()
+                .filter(|&i| self.ed.doc.is_lettering(i))
+                .map(|i| self.ed.doc.shapes[i].uid)
+        };
+        self.explore(uid);
+    }
+
+    fn explore(&mut self, uid: Option<usize>) {
+        let (base, params) = if let Some(uid) = uid {
+            let Some(i) = self.ed.doc.shapes.iter().position(|s| s.uid == uid) else {
+                return;
+            };
+            let spec = self
+                .lettering
+                .edit
+                .as_ref()
+                .filter(|(u, _)| *u == uid)
+                .map(|(_, s)| s.clone())
+                .or_else(|| self.ed.doc.lettering(i));
+            let Some(spec) = spec else { return };
+            (spec, Some(self.ed.doc.shapes[i].params.clone()))
+        } else {
+            (
+                self.lettering
+                    .new
+                    .clone()
+                    .unwrap_or_else(|| self.new_text_spec()),
+                None,
+            )
+        };
+        let fonts = self.fonts();
+        let catalogue: HashMap<_, _> = self
+            .font_store
+            .catalogue
+            .iter()
+            .filter_map(|f| Category::known(&f.category).map(|c| (f.family.as_str(), c)))
+            .collect();
+        let db = svg::fontdb();
+        let mut styles = HashMap::new();
+        for f in db.faces() {
+            let index = usize::from(f.weight.0 >= 600)
+                + 2 * usize::from(f.style != usvg::fontdb::Style::Normal);
+            for (name, _) in &f.families {
+                styles.entry(name.as_str()).or_insert([false; 4])[index] = true;
+            }
+        }
+        let wanted = usize::from(base.bold) + 2 * usize::from(base.italic);
+        let mut rows = Vec::new();
+        for item in fonts.iter().filter(|f| f.have == Have::Here) {
+            let mut available = styles
+                .get(item.name.as_str())
+                .copied()
+                .unwrap_or([false; 4]);
+            if item.bx || !available.contains(&true) {
+                available = [true, false, false, false];
+            }
+            let style = [wanted, wanted & 2, wanted & 1, 0, 1, 2, 3]
+                .into_iter()
+                .find(|&s| available[s])
+                .unwrap();
+            let category =
+                catalogue
+                    .get(item.name.as_str())
+                    .copied()
+                    .or(match item.name.as_str() {
+                        "Dancing Script" | "Cookie" | "Satisfy" | "Yellowtail" | "Sacramento" => {
+                            Some(Category::Script)
+                        }
+                        "Graduate" | "Bebas Neue" | "Righteous" | "Staatliches" => {
+                            Some(Category::Display)
+                        }
+                        _ => None,
+                    });
+            rows.push(Row {
+                font: item.clone(),
+                search: item.name.to_lowercase(),
+                styles: available,
+                style,
+                height: base.size_mm,
+                category,
+            });
+        }
+        if rows.is_empty() {
+            return;
+        }
+        // The current family and ZigZag's own fonts, followed by the rest
+        // in name order. Keep positions stable when selecting another row.
+        let bundled = svg::bundled_font_dir()
+            .map(|d| crate::fonts::bundled_list(&d))
+            .unwrap_or_default();
+        rows.sort_by_cached_key(|r| {
+            if r.font.name == base.font {
+                0
+            } else if bundled.iter().any(|(f, _)| f == &r.font.name) {
+                1
+            } else {
+                2
+            }
+        });
+        self.lettering.explorer = Some(Explorer {
+            tab: self.active_tab(),
+            uid,
+            other: None,
+            active_right: false,
+            zoom: Default::default(),
+            word: if base.text.trim().is_empty() {
+                tr("Hello").into()
+            } else {
+                base.text.clone()
+            },
+            base,
+            params,
+            settings: self.ed.doc.settings.clone(),
+            rows,
+            chosen: 0,
+            revision: 0,
+            search: String::new(),
+            category: Category::All,
+            classifying: None,
+            classified: false,
+            previews: None,
+            changed_at: f64::NEG_INFINITY,
+        });
+    }
+
+    pub(crate) fn font_explorer_window(&mut self, ctx: &egui::Context) {
+        if let Some(uid) =
+            ctx.data_mut(|d| d.remove_temp::<Option<usize>>(egui::Id::unique(REQUEST)))
+        {
+            self.explore(uid);
+        }
+        let Some(mut e) = self.lettering.explorer.take() else {
+            return;
+        };
+        if self.active_tab() != e.tab {
+            return;
+        }
+        let shown = dialog::show_with(
+            ctx,
+            egui::Id::unique("font-explorer"),
+            dialog::Place::Center,
+            16,
+            |ui| e.ui(ui, self),
+        );
+        match shown.inner {
+            Some(true) => {
+                let mut spec = e.spec(e.chosen);
+                if let Some(uid) = e.uid {
+                    let Some(i) = self.ed.doc.shapes.iter().position(|s| s.uid == uid) else {
+                        return;
+                    };
+                    if self.ed.doc.lettering(i).as_ref() != Some(&spec) {
+                        if let Err(err) = self.update_lettering(i, &spec) {
+                            self.ws.status = tr!(
+                                "Couldn't update lettering: {error}",
+                                error = format!("{err:#}")
+                            );
+                            return;
+                        }
+                        self.lettering.edit = None;
+                        self.plan_lettering(ctx);
+                    }
+                } else {
+                    if spec.text.is_empty() {
+                        spec.text = e.word;
+                    }
+                    self.lettering.new = Some(spec);
+                }
+            }
+            Some(false) => {}
+            None if !shown.should_close() => self.lettering.explorer = Some(e),
+            None => {}
+        }
+    }
+}
+
+impl Explorer {
+    fn spec(&self, i: usize) -> TextSpec {
+        let row = &self.rows[i];
+        let mut spec = self.base.clone();
+        spec.font = row.font.name.clone();
+        spec.bold = row.style & 1 != 0;
+        spec.italic = row.style & 2 != 0;
+        spec.size_mm = row.height;
+        if spec.font != self.base.font {
+            crate::lettering::picked_font(&mut spec, std::slice::from_ref(&row.font));
+        }
+        spec
+    }
+
+    fn sample(&self, i: usize) -> Sample {
+        let mut spec = self.spec(i);
+        if spec.text != self.word {
+            spec.text = self.word.clone();
+            spec.kern.clear();
+        }
+        Sample {
+            spec,
+            settings: self.settings.clone(),
+            params: self.params.clone(),
+        }
+    }
+
+    fn key(&self, i: usize) -> Key {
+        Key {
+            row: i,
+            style: self.rows[i].style,
+            height: self.rows[i].height.to_bits(),
+            revision: self.revision,
+        }
+    }
+
+    fn classify(&mut self, ctx: &egui::Context) {
+        if !self.classified
+            && self.classifying.is_none()
+            && !matches!(self.category, Category::All | Category::Embroidery)
+        {
+            let unknown: Vec<_> = self
+                .rows
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| r.category.is_none())
+                .map(|(i, r)| (i, r.font.name.clone()))
+                .collect();
+            let (tx, rx) = mpsc::channel();
+            self.classifying = Some(rx);
+            let ctx = ctx.clone();
+            let _ = std::thread::Builder::new()
+                .name("font-categories".into())
+                .spawn(move || {
+                    for (i, name) in unknown {
+                        if tx.send((i, Category::local(&name))).is_err() {
+                            return;
+                        }
+                        if i % 32 == 0 {
+                            ctx.request_repaint();
+                        }
+                    }
+                    drop(tx);
+                    ctx.request_repaint();
+                });
+        }
+        if let Some(rx) = &self.classifying {
+            loop {
+                match rx.try_recv() {
+                    Ok((i, c)) => self.rows[i].category = c,
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        self.classifying = None;
+                        self.classified = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    fn filters(&mut self, ui: &mut egui::Ui, first: bool) -> (bool, bool) {
+        let width = ui.available_width();
+        let p = theme::pal_ui(ui);
+        let mut edited = false;
+        let mut reset = first;
+        let old_category = self.category;
+        let label = |ui: &mut egui::Ui, s: &str| {
+            ui.label(egui::RichText::new(s).size(12.).color(p.secondary))
+        };
+        let gap = 12.;
+        let field_width = (width - 2. * gap) / 3.;
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            ui.spacing_mut().item_spacing.y = 4.;
+            ui.spacing_mut().interact_size.y = 30.;
+            ui.allocate_ui_with_layout(
+                vec2(field_width, 0.),
+                egui::Layout::top_down(Align::LEFT),
+                |ui| {
+                    let l = label(ui, tr("Preview text"));
+                    let r = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.word)
+                                .hint_text(tr("Type a word"))
+                                .font(FontId::proportional(16.))
+                                .margin(egui::Margin::symmetric(9, 4))
+                                .align(Align2::LEFT_CENTER)
+                                .min_size(vec2(0., 30.))
+                                .desired_width(f32::INFINITY),
+                        )
+                        .labelled_by(l.id);
+                    edited = r.changed();
+                    if first {
+                        r.request_focus();
+                    }
+                },
+            );
+            ui.allocate_ui_with_layout(
+                vec2(field_width, 0.),
+                egui::Layout::top_down(Align::LEFT),
+                |ui| {
+                    let l = label(ui, tr("Search fonts"));
+                    let r = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.search)
+                                .hint_text(tr("Font name"))
+                                .margin(egui::Margin {
+                                    left: 28,
+                                    right: 6,
+                                    top: 4,
+                                    bottom: 4,
+                                })
+                                .align(Align2::LEFT_CENTER)
+                                .min_size(vec2(0., 30.))
+                                .desired_width(f32::INFINITY),
+                        )
+                        .labelled_by(l.id);
+                    crate::icons::paint(
+                        ui.painter(),
+                        Rect::from_center_size(
+                            pos2(r.rect.left() + 14., r.rect.center().y),
+                            Vec2::splat(13.),
+                        ),
+                        Icon::Search,
+                        p.secondary,
+                    );
+                    reset |= r.changed();
+                },
+            );
+            ui.allocate_ui_with_layout(
+                vec2(field_width, 0.),
+                egui::Layout::top_down(Align::LEFT),
+                |ui| {
+                    let l = label(ui, tr("Category"));
+                    use Category::*;
+                    let choices = [
+                        (All, tr("All fonts")),
+                        (Serif, tr("Serif")),
+                        (Sans, tr("Sans serif")),
+                        (Script, tr("Script")),
+                        (Display, tr("Display")),
+                        (Mono, tr("Monospace")),
+                        (Embroidery, tr("Embroidery")),
+                    ];
+                    let current = choices.iter().find(|(c, _)| *c == self.category).unwrap().1;
+                    egui::ComboBox::from_id_salt("font-categories")
+                        .width(field_width)
+                        .truncate()
+                        .selected_text(current)
+                        .show_ui(ui, |ui| {
+                            for (c, title) in choices {
+                                ui.selectable_value(&mut self.category, c, title);
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id);
+                },
+            );
+        });
+        ui.add_space(8.);
+        (edited, reset || self.category != old_category)
+    }
+    pub(crate) fn capture(&mut self, view: &str) {
+        if view == "font-compare" {
+            let next = self
+                .rows
+                .iter()
+                .enumerate()
+                .find(|(i, r)| *i != self.chosen && r.category == Some(Category::Script))
+                .map(|(i, _)| i);
+            self.compare(next);
+        } else if view == "font-zoom" {
+            for _ in 0..3 {
+                self.zoom[0].zoom_in();
+            }
+        }
+    }
+
+    fn panes(&self) -> [Option<usize>; 2] {
+        if self.active_right {
+            [self.other, Some(self.chosen)]
+        } else {
+            [Some(self.chosen), self.other]
+        }
+    }
+
+    fn select(&mut self, i: usize) {
+        if self.other == Some(i) {
+            self.other = Some(self.chosen);
+            self.active_right = !self.active_right;
+        } else if i != self.chosen {
+            self.zoom[usize::from(self.active_right)] = PreviewZoom::default();
+        }
+        self.chosen = i;
+    }
+
+    fn compare(&mut self, candidate: Option<usize>) {
+        if let Some(i) = candidate {
+            self.other = Some(self.chosen);
+            self.active_right = true;
+            self.select(i);
+        } else {
+            self.other = None;
+            if self.active_right {
+                self.zoom.swap(0, 1);
+            }
+            self.active_right = false;
+            self.zoom[1] = PreviewZoom::default();
+        }
+    }
+
+    fn filtered(&self) -> Vec<usize> {
+        let search = self.search.trim().to_lowercase();
+        self.rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| {
+                let category = match self.category {
+                    Category::All => true,
+                    Category::Embroidery => r.font.embroidery,
+                    c => r.category == Some(c),
+                };
+                (category
+                    && r.search.contains(&search)
+                    && i != self.chosen
+                    && self.other != Some(i))
+                .then_some(i)
+            })
+            .collect()
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, studio: &Studio) -> Option<bool> {
+        let ctx = ui.ctx().clone();
+        let available = ctx.content_rect().size();
+        let width = (available.x - 60.).clamp(340., 700.);
+        ui.set_width(width);
+        let now = ui.input(|i| i.time);
+        let first = self.previews.is_none();
+        let mut previews = self.previews.take().unwrap_or_else(|| Previews::new(&ctx));
+        let mut compare = self.other.is_some();
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(tr("Font Explorer")).font(theme::semibold(17.)));
+            if self.rows.len() > 1 {
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 3.;
+                    if theme::icon_button(ui, Icon::Compare, tr("Side by Side"), compare, 30.)
+                        .clicked()
+                    {
+                        compare = true;
+                    }
+                    if theme::icon_button(ui, Icon::SinglePane, tr("Single"), !compare, 30.)
+                        .clicked()
+                    {
+                        compare = false;
+                    }
+                });
+            }
+        });
+        ui.add_space(4.);
+        let (edited, reset) = self.filters(ui, first);
+        if edited {
+            self.revision += 1;
+            self.changed_at = now;
+            previews.pictures.clear();
+            self.zoom = Default::default();
+        }
+        self.classify(&ctx);
+        let mut listed = self.filtered();
+        if compare != self.other.is_some() {
+            let next = listed
+                .first()
+                .copied()
+                .unwrap_or(usize::from(self.chosen == 0));
+            self.compare(compare.then_some(next));
+            listed = self.filtered();
+        }
+        let panes = self.panes();
+        let shown: Vec<_> = panes.iter().flatten().map(|&i| self.key(i)).collect();
+        previews.poll(&ctx, self.revision, &shown);
+        let empty = self.word.trim().is_empty();
+        let ready = now - self.changed_at >= 0.12;
+        if !ready {
+            ctx.request_repaint_after(std::time::Duration::from_millis(120));
+        }
+        let area_h = (available.y - 218.).clamp(210., 570.);
+        let selected_h = (area_h * 0.38).clamp(126., 210.);
+        ui.horizontal(|ui| {
+            let gap = ui.spacing().item_spacing.x;
+            let pane_w = if compare { (width - gap) / 2. } else { width };
+            for (slot, idx) in panes.into_iter().enumerate() {
+                let Some(i) = idx else { continue };
+                let (rect, _) = ui.allocate_exact_size(vec2(pane_w, selected_h), Sense::hover());
+                let mut pane = ui.new_child(
+                    egui::UiBuilder::new()
+                        .id_salt(("font-pane", slot))
+                        .max_rect(rect),
+                );
+                self.selected(&mut pane, studio, &previews, i, slot);
+            }
+        });
+        ui.add_space(2.);
+        let list_h = area_h - selected_h - 8.;
+        self.list(ui, &mut previews, &listed, list_h, reset);
+        let run = !empty && now - self.changed_at >= 0.12;
+        let shown: Vec<_> = self
+            .panes()
+            .into_iter()
+            .flatten()
+            .map(|i| self.key(i))
+            .collect();
+        let selected = shown
+            .iter()
+            .copied()
+            .filter(|key| run && !previews.details.iter().any(|(k, _)| k == key));
+        previews.full.schedule(selected, |k| self.sample(k.row));
+        let thumbnails = shown
+            .iter()
+            .chain(&previews.ahead)
+            .chain(&previews.visible)
+            .copied()
+            .filter(|&key| run && previews.picture(key).is_none());
+        // Every visible word gets its flat silhouette before we spend
+        // time on shading. Keep showing that texture until its replacement
+        // arrives. Only shade rows that have stayed on screen.
+        let outline = |key| {
+            previews
+                .picture(key)
+                .flatten()
+                .and_then(|p| p.outline.as_ref())
+        };
+        let refine = previews
+            .visible
+            .iter()
+            .copied()
+            .filter(|&key| run && previews.ahead.is_empty() && outline(key).is_some());
+        previews
+            .quick
+            .schedule(thumbnails.chain(refine), |k| match outline(k) {
+                Some(t) => preview::Pass::Thread(t.clone()),
+                None => preview::Pass::Flat(Box::new(self.sample(k.row))),
+            });
+        let mut choice = None;
+        dialog::buttons(ui, |ui| {
+            let valid = self.uid.is_some() || !self.base.text.is_empty() || !empty;
+            if dialog::primary(ui, tr("Use Font"), valid).clicked() {
+                choice = Some(true);
+            }
+            if dialog::secondary(ui, tr("Cancel")).clicked() {
+                choice = Some(false);
+            }
+        });
+        self.previews = Some(previews);
+        choice
+    }
+
+    fn selected(
+        &mut self,
+        ui: &mut egui::Ui,
+        studio: &Studio,
+        previews: &Previews,
+        i: usize,
+        slot: usize,
+    ) {
+        let rect = ui.max_rect();
+        let row = &self.rows[i];
+        let name = &row.font.name;
+        let ground = Ground::of(&self.settings);
+        let ink = label_color(ground);
+        let accent = theme::pal_ui(ui).accent;
+        let active = self.chosen == i;
+        let pick = ui.interact(rect, ui.scope_id().with("choose"), Sense::click());
+        pick.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, name));
+        let key = self.key(i);
+        let detail = previews
+            .details
+            .iter()
+            .find(|(k, _)| *k == key)
+            .and_then(|(_, d)| d.as_ref());
+        let zoom = &mut self.zoom[slot];
+        let frame = rect
+            .shrink2(vec2(14., 0.))
+            .with_min_y(rect.top() + 43.)
+            .with_max_y(rect.bottom() - 42.);
+        let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(rect));
+        let clipped = painter.with_clip_rect(
+            painter
+                .clip_rect()
+                .intersect(rect.with_min_y(rect.top() + 38.)),
+        );
+        if let Some(detail) = detail {
+            let bounds = detail.design.bounds();
+            let size = vec2(bounds.width() as f32, bounds.height() as f32) + Vec2::splat(8.);
+            let image = zoom.image_rect(ui, frame, size);
+            let view = View {
+                center: bounds.center(),
+                scale: image.width() * 10. / size.x,
+            };
+            cloth_view::fill(&painter, rect, 7., image, &view, ground);
+            // Keep the GPU viewport fixed within the dialog. Pan the view,
+            // not the viewport, even at the highest magnification.
+            let view = View {
+                center: view.to_design(image, frame.center()),
+                ..view
+            };
+            draw_plan(studio, &clipped, frame, detail, ground, view, slot);
+        } else {
+            let view = View {
+                scale: frame.height() / row.height as f32,
+                ..Default::default()
+            };
+            cloth_view::fill(&painter, rect, 7., rect, &view, ground);
+            match previews.picture(key) {
+                Some(Some(pic)) => paint_sample(&clipped, frame, pic, view.scale),
+                Some(None) => {
+                    clipped.text(
+                        frame.center(),
+                        Align2::CENTER_CENTER,
+                        tr("Missing glyphs"),
+                        FontId::proportional(13.),
+                        ink,
+                    );
+                }
+                None => {}
+            }
+        }
+        if self.other.is_some() && active {
+            painter.rect_stroke(
+                rect,
+                7.,
+                egui::Stroke::new(2., accent),
+                egui::StrokeKind::Inside,
+            );
+        }
+        let mut choose = pick.clicked();
+        if let Some(d) = detail {
+            let b = d.design.bounds();
+            let tip = if zoom.is_zoomed() {
+                tr("Drag to pan").into()
+            } else {
+                format!(
+                    "{}  ·  {} {}  ·  {}",
+                    units::fmt_size(b.width(), b.height()),
+                    d.design.stitch_count(),
+                    tr("stitches"),
+                    tr("Lettering only")
+                )
+            };
+            pick.on_hover_text(tip);
+        }
+        let header = rect.shrink2(vec2(14., 8.)).with_max_y(rect.top() + 33.);
+        let row = &mut self.rows[i];
+        let old = (row.style, row.height);
+        let mut bar = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(header)
+                .layout(egui::Layout::left_to_right(Align::Center)),
+        );
+        let multi = row.styles.iter().filter(|s| **s).count() > 1;
+        let compact = header.width() < 264.;
+        let reserved = if compact {
+            0.
+        } else if multi {
+            182.
+        } else {
+            80.
+        };
+        let name = bar
+            .allocate_ui_with_layout(
+                vec2(header.width() - reserved, 24.),
+                egui::Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(&row.font.name)
+                                .font(theme::semibold(14.))
+                                .color(ink),
+                        )
+                        .truncate()
+                        .sense(Sense::click()),
+                    )
+                },
+            )
+            .inner;
+        choose |= name.clicked();
+        if !compact {
+            if multi {
+                egui::ComboBox::from_id_salt("style")
+                    .selected_text(style_name(row.style))
+                    .width(98.)
+                    .truncate()
+                    .show_ui(&mut bar, |ui| {
+                        for (s, &exists) in row.styles.iter().enumerate() {
+                            if exists {
+                                ui.selectable_value(&mut row.style, s, style_name(s));
+                            }
+                        }
+                    });
+            }
+            theme::number(
+                &mut bar,
+                units::drag_mm(&mut row.height, 3.0..=self.base.size_mm.max(40.), 0.1),
+            )
+            .on_hover_text(tr("Letter height"));
+        }
+        let changed = old != (row.style, row.height);
+        zoom.buttons(ui, rect);
+        if changed {
+            self.changed_at = ui.input(|i| i.time);
+            *zoom = PreviewZoom::default();
+        }
+        if choose || changed {
+            self.select(i);
+        }
+    }
+
+    fn list(
+        &mut self,
+        ui: &mut egui::Ui,
+        previews: &mut Previews,
+        listed: &[usize],
+        height: f32,
+        reset: bool,
+    ) {
+        let width = ui.available_width();
+        previews.visible.clear();
+        previews.ahead.clear();
+        let mut list = egui::ScrollArea::vertical()
+            .id_salt("font-rows")
+            .max_height(height)
+            .auto_shrink([false, false]);
+        if reset {
+            list = list.vertical_scroll_offset(0.);
+        }
+        let area = Rect::from_min_size(ui.cursor().min, vec2(width, height));
+        let view = View {
+            scale: 42. / self.base.size_mm as f32,
+            ..Default::default()
+        };
+        let ground = Ground::of(&self.settings);
+        let ink = label_color(ground);
+        cloth_view::fill(ui.painter(), area, 7., area, &view, ground);
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.;
+            let row_h = 70.;
+            list.show_rows(ui, row_h, listed.len().max(1), |ui, range| {
+                if listed.is_empty() {
+                    let message = if self.classifying.is_some() {
+                        tr("Reading font categories…")
+                    } else {
+                        tr("No matching fonts")
+                    };
+                    ui.painter().text(
+                        area.center(),
+                        Align2::CENTER_CENTER,
+                        message,
+                        FontId::proportional(14.),
+                        ink,
+                    );
+                    return;
+                }
+                // At speed the next paint may be a whole page away. Warm just
+                // the incoming rows, bounded by one screen. On a stop, turn
+                // or filter change the worker drops the old predictions.
+                let delta = range.start as isize - previews.first_row as isize;
+                previews.first_row = range.start;
+                if !reset && delta != 0 {
+                    let n = delta.unsigned_abs().min(range.len());
+                    let next = if delta > 0 {
+                        range.end..(range.end + n).min(listed.len())
+                    } else {
+                        range.start.saturating_sub(n)..range.start
+                    };
+                    previews.ahead.extend(next.map(|k| self.key(listed[k])));
+                }
+                for k in range {
+                    let i = listed[k];
+                    let (rect, pick) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
+                    let row = &self.rows[i];
+                    pick.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, &row.font.name)
+                    });
+                    let painter = ui
+                        .painter()
+                        .with_clip_rect(ui.clip_rect().intersect(rect).intersect(area));
+                    if k > 0 {
+                        painter.hline(
+                            rect.left() + 16. ..=rect.right() - 16.,
+                            rect.top() + 0.5,
+                            egui::Stroke::new(1., ink.gamma_multiply(0.10)),
+                        );
+                    }
+                    let name_w = (width * 0.28).max(108.);
+                    let name = rect.with_max_x(rect.left() + name_w - 8.);
+                    let font = if pick.hovered() {
+                        theme::semibold(14.)
+                    } else {
+                        FontId::proportional(14.)
+                    };
+                    let bounds = painter
+                        .with_clip_rect(painter.clip_rect().intersect(name))
+                        .text(
+                            pos2(rect.left() + 16., rect.center().y),
+                            Align2::LEFT_CENTER,
+                            &row.font.name,
+                            font,
+                            ink,
+                        );
+                    previews.visible.push(self.key(i));
+                    let sample = rect
+                        .with_min_x(rect.left() + name_w)
+                        .with_max_x(rect.right() - 48.);
+                    match previews.picture(self.key(i)) {
+                        Some(Some(pic)) => paint_sample(&painter, sample, pic, view.scale),
+                        Some(None) => {
+                            painter.text(
+                                sample.center(),
+                                Align2::CENTER_CENTER,
+                                tr("Missing glyphs"),
+                                FontId::proportional(12.),
+                                ink,
+                            );
+                        }
+                        None => {}
+                    }
+                    let click = pick.clicked();
+                    if bounds.right() > name.right() {
+                        pick.on_hover_text(&row.font.name);
+                    }
+                    if click {
+                        self.select(i);
+                        ui.ctx().request_repaint();
+                    }
+                }
+            });
+        });
+    }
+}
+
+fn label_color(ground: Ground) -> egui::Color32 {
+    let [r, g, b] = ground.color.map(f32::from);
+    if 0.299 * r + 0.587 * g + 0.114 * b > 145. {
+        egui::Color32::from_gray(36)
+    } else {
+        egui::Color32::from_gray(248)
+    }
+}
+impl Previews {
+    fn picture(&self, key: Key) -> Option<Option<&Picture>> {
+        self.pictures
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, p)| p.as_ref())
+    }
+}
+
+fn style_name(i: usize) -> &'static str {
+    [tr("Regular"), tr("Bold"), tr("Italic"), tr("Bold Italic")][i]
+}
+
+fn draw_plan(
+    studio: &Studio,
+    painter: &egui::Painter,
+    rect: Rect,
+    detail: &Detail,
+    ground: Ground,
+    view: View,
+    slot: usize,
+) {
+    let thread_mm = studio.prefs.preview_thread_mm as f32;
+    let opts = canvas::DrawOptions {
+        show_jumps: false,
+        limit: usize::MAX,
+        thread_mm,
+        view: canvas::StitchView::Thread,
+        background: ground.color,
+        moving: None,
+        copy: false,
+        hidden: None,
+    };
+    studio.paint_stitches_in(
+        painter,
+        rect,
+        &view,
+        &detail.design,
+        &opts,
+        2 + slot,
+        detail.generation,
+    );
+}
+
+fn paint_sample(painter: &egui::Painter, rect: Rect, pic: &Picture, max_scale: f32) {
+    let scale = max_scale
+        .min((rect.width() - 10.) / pic.width as f32)
+        .min((rect.height() - 20.) / pic.height as f32);
+    let size = vec2(pic.width as f32, pic.height as f32) * scale;
+    painter.image(
+        pic.texture.id(),
+        Rect::from_center_size(rect.center(), size),
+        Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
+        egui::Color32::WHITE,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::Action;
+    use egui_kittest::{Harness, kittest::Queryable};
+
+    #[test]
+    #[ignore = "timed scroll benchmark, run with --ignored --nocapture"]
+    fn font_explorer_flick() {
+        use std::time::{Duration, Instant};
+        let mut s = Studio::with_file(None, None);
+        s.add_lettering(&lettering(), (0., 0.)).unwrap();
+        s.open_font_explorer();
+        let mut h = Harness::builder()
+            .with_size(vec2(1360., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        let explorer = |h: &Harness<'_, Studio>| {
+            let e = h.state().lettering.explorer.as_ref().unwrap();
+            let p = e.previews.as_ref().unwrap();
+            let missing = p
+                .visible
+                .iter()
+                .filter(|&&key| p.picture(key).is_none())
+                .count();
+            let first = p.visible.first().map_or(0, |key| key.row);
+            let pending = p
+                .visible
+                .iter()
+                .filter(|&&key| {
+                    p.picture(key)
+                        .flatten()
+                        .is_some_and(|p| p.outline.is_some())
+                })
+                .count();
+            (first, missing, p.pictures.len(), e.rows.len(), pending)
+        };
+        let tick = Duration::from_secs_f64(1. / 60.);
+        for _ in 0..20 {
+            h.run_steps(1);
+            std::thread::sleep(tick);
+        }
+        let over = h.get_by_label("Dancing Script").rect().center();
+        h.hover_at(over);
+        h.run_steps(2);
+        let mut ms = Vec::new();
+        let mut misses = Vec::new();
+        let mut peak = 0;
+        let mut end = 0;
+        for _ in 0..80 {
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0., -350.),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::NONE,
+            });
+            let start = Instant::now();
+            h.run_steps(1);
+            let t = start.elapsed();
+            ms.push(t.as_secs_f64() * 1000.);
+            let (top, miss, cache, _, _) = explorer(&h);
+            end = top;
+            misses.push(miss);
+            peak = peak.max(cache);
+            std::thread::sleep(tick.saturating_sub(t));
+        }
+        let stop = Instant::now();
+        let mut filled = None;
+        let mut shaded = None;
+        for _ in 0..50 {
+            let frame = Instant::now();
+            h.run_steps(1);
+            let (top, missing, _, _, pending) = explorer(&h);
+            if top != end {
+                filled = None;
+                shaded = None;
+                end = top;
+            }
+            if missing == 0 {
+                filled.get_or_insert_with(|| stop.elapsed());
+                if pending == 0 {
+                    shaded.get_or_insert_with(|| stop.elapsed());
+                }
+            }
+            std::thread::sleep(tick.saturating_sub(frame.elapsed()));
+        }
+        ms.sort_by(f64::total_cmp);
+        println!(
+            "library {} fonts, scrolled to row {end}, UI ms p50 {:.2} p95 {:.2} max {:.2}, mean uncached rows {:.1}, peak cache {peak}, flat after last wheel event {:?}, shaded {shaded:?}",
+            explorer(&h).3,
+            ms[40],
+            ms[75],
+            ms[79],
+            misses.iter().sum::<usize>() as f32 / 80.,
+            filled
+        );
+        assert!(end > 25 && filled.is_some() && shaded.is_some() && peak <= KEEP);
+    }
+
+    #[test]
+    fn font_explorer_comparison_zooms_independently_and_uses_the_active_font() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let mut h = Harness::builder()
+            .with_size(vec2(1360., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(8);
+        h.get_by_label("Side by Side").click();
+        h.run_steps(4);
+        {
+            let e = h.state().lettering.explorer.as_ref().unwrap();
+            assert!(e.active_right);
+            assert_eq!(e.panes()[0], Some(0));
+            assert_eq!(e.rows[e.chosen].font.name, "Cookie");
+        }
+        for _ in 0..3 {
+            h.query_all_by_label("Zoom In")
+                .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+                .unwrap()
+                .click();
+            h.run_steps(2);
+        }
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert!(e.zoom[1].is_zoomed() && !e.zoom[0].is_zoomed());
+        assert_eq!(e.rows[e.chosen].height, 8.);
+        let fit = h
+            .query_all_by_label("Zoom to Fit")
+            .find(|node| node.rect().center().x > 680. && node.rect().center().y < 500.)
+            .unwrap();
+        fit.click();
+        h.run_steps(3);
+        assert!(!h.state().lettering.explorer.as_ref().unwrap().zoom[1].is_zoomed());
+        h.query_all_by_label("Bebas Neue").next().unwrap().click();
+        h.run_steps(3);
+        assert_eq!(h.state().lettering.explorer.as_ref().unwrap().chosen, 0);
+        h.get_by_label("Dancing Script").click();
+        h.run_steps(4);
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert_eq!(e.rows[e.panes()[1].unwrap()].font.name, "Cookie");
+        h.get_by_label("Single").click();
+        h.run_steps(3);
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert!(e.other.is_none());
+        h.get_by_label("Use Font").click();
+        h.run_steps(3);
+        assert_eq!(
+            h.state().lettering.new.as_ref().unwrap().font,
+            "Dancing Script"
+        );
+    }
+
+    #[test]
+    fn font_explorer_filters_by_family_and_category() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let mut h = Harness::builder()
+            .with_size(vec2(1100., 760.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(8);
+        let category = h.get_by_label("Category");
+        for field in ["Preview text", "Search fonts"] {
+            let rect = h.get_by_label(field).rect();
+            assert!(
+                (rect.width() - category.rect().width()).abs() <= 1.,
+                "{field} {rect:?} {:?}",
+                category.rect()
+            );
+        }
+        category.click();
+        h.run_steps(3);
+        h.get_by_label("Embroidery").click();
+        h.run_steps(3);
+        assert!(h.query_by_label("Cookie").is_none());
+        h.get_by_label("Search fonts").click();
+        h.run_steps(2);
+        h.get_by_label("Search fonts").type_text("Allure");
+        h.run_steps(3);
+        h.get_by_label("EMS Allure").click();
+        h.run_steps(3);
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert_eq!(e.rows[e.chosen].font.name, "EMS Allure");
+        assert_eq!(e.category, Category::Embroidery);
+        assert_eq!(e.search, "Allure");
+    }
+
+    fn lettering() -> TextSpec {
+        TextSpec {
+            text: "Hello".into(),
+            font: "Bebas Neue".into(),
+            size_mm: 8.0,
+            color: [30, 40, 80],
+            ..TextSpec::default()
+        }
+    }
+
+    #[test]
+    fn font_explorer_type_menu_opens_a_draft() {
+        let mut h = Harness::builder()
+            .with_size(vec2(1100., 760.))
+            .build_ui_state(
+                |ui, s: &mut Studio| {
+                    s.menu_bar(ui);
+                    s.font_explorer_window(ui.ctx());
+                },
+                Studio::with_file(None, None),
+            );
+        h.get_by_label("Type").click();
+        h.run_steps(4);
+        h.get_by_label("Font Explorer…").click();
+        h.run_steps(5);
+        assert!(h.state().lettering.explorer.is_some());
+        h.get_by_label("Cookie").click();
+        h.run_steps(3);
+        h.get_by_label("Use Font").click();
+        h.run_steps(3);
+        assert!(h.state().lettering.explorer.is_none());
+        assert_eq!(h.state().lettering.new.as_ref().unwrap().font, "Cookie");
+        assert!(h.state().ed.doc.shapes.is_empty());
+    }
+
+    #[test]
+    fn font_explorer_panel_previews_before_one_undoable_edit() {
+        let mut s = Studio::with_file(None, None);
+        s.ed.doc.settings.cloth = [232, 220, 208];
+        s.add_lettering(&lettering(), (0., 0.)).unwrap();
+        let before = s.ed.doc.lettering(0).unwrap();
+        let history = s.ed.undo.len();
+        let mut h = Harness::builder()
+            .with_size(vec2(1400., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(5);
+        let icon = h.get_by_label("Font Explorer");
+        let font = h
+            .query_all_by_label("Font")
+            .map(|n| n.rect())
+            .find(|rect| (icon.rect().center().y - rect.center().y).abs() < 10.)
+            .unwrap();
+        let plus = h.get_by_label("Add Fonts").rect();
+        assert!(icon.rect().left() >= font.right() && icon.rect().right() <= plus.left());
+        icon.click();
+        h.run_steps(5);
+        {
+            let e = h.state_mut().lettering.explorer.as_mut().unwrap();
+            assert_eq!(e.base.color, before.color);
+            assert_eq!(e.word, before.text);
+            assert_eq!(e.settings.cloth, [232, 220, 208]);
+            assert_eq!(e.rows[e.chosen].font.name, before.font);
+            e.word = "Magnolia".into();
+        }
+        h.get_by_label("Cookie").click();
+        h.run_steps(4);
+        assert_eq!(h.state().ed.doc.lettering(0).unwrap(), before);
+        assert_eq!(h.state().ed.undo.len(), history);
+        h.get_by_label("Use Font").click();
+        h.run_steps(4);
+        let after = h.state().ed.doc.lettering(0).unwrap();
+        assert_eq!(after.font, "Cookie");
+        assert_eq!(after.text, before.text);
+        assert_eq!(after.color, before.color);
+        assert_eq!(after.size_mm, before.size_mm);
+        assert_eq!(h.state().ed.undo.len(), history + 1);
+        h.state_mut().run_action(Action::Undo);
+        h.run_steps(4);
+        assert_eq!(h.state().ed.doc.lettering(0).unwrap(), before);
+    }
+
+    #[test]
+    fn font_explorer_cancel_preserves_add_text() {
+        let mut s = Studio::with_file(None, None);
+        s.run_action(Action::AddText);
+        s.lettering.new = Some(lettering());
+        let mut h = Harness::builder()
+            .with_size(vec2(1200., 800.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(5);
+        h.get_by_label("Font Explorer").click();
+        h.run_steps(5);
+        h.get_by_label("Cookie").click();
+        h.run_steps(3);
+        h.get_by_label("Cancel").click();
+        h.run_steps(3);
+        assert!(h.state().lettering.explorer.is_none());
+        assert_eq!(h.state().lettering.new.as_ref(), Some(&lettering()));
+        assert!(h.state().ed.doc.shapes.is_empty());
+    }
+
+    #[test]
+    fn font_explorer_only_requests_visible_rows_and_the_selection() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let mut h = Harness::builder()
+            .with_size(vec2(1360., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.font_explorer_window(ui.ctx()), s);
+        // Let the preview workers drain. There are five list rows in view,
+        // plus egui's overscan row, even with thousands of installed fonts.
+        for _ in 0..80 {
+            h.run_steps(2);
+            let e = h.state().lettering.explorer.as_ref().unwrap();
+            let p = e.previews.as_ref().unwrap();
+            if p.quick.idle() && p.full.idle() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        let p = e.previews.as_ref().unwrap();
+        assert!(e.rows.len() > 8);
+        assert!(
+            (6..=8).contains(&p.pictures.len()),
+            "{} previews",
+            p.pictures.len()
+        );
+        assert!(p.pictures.iter().all(|(key, _)| key.row < 8));
+        assert!(
+            p.details
+                .iter()
+                .any(|(key, d)| *key == e.key(e.chosen) && d.is_some())
+        );
+    }
+
+    #[test]
+    fn font_explorer_previews_outline_and_single_line_fonts() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let e = s.lettering.explorer.as_ref().unwrap();
+        for name in ["Cookie", "EMS Allure", "Hershey Sans"] {
+            let index = e.rows.iter().position(|r| r.font.name == name).unwrap();
+            let sample = e.sample(index);
+            let flat =
+                preview::thumbnail(&preview::Pass::Flat(Box::new(e.sample(index)))).expect(name);
+            assert!(flat.image.pixels.iter().any(|p| p.a() != 0), "{name}");
+            let image = preview::thumbnail(&preview::Pass::Thread(flat.outline.unwrap()))
+                .unwrap()
+                .image;
+            assert!(image.pixels.iter().any(|p| p.a() != 0), "{name}");
+            assert!(image.width() <= 744 && image.height() <= 120);
+            if e.rows[index].font.embroidery {
+                assert_eq!(sample.spec.kind, zigzag::params::Kind::Run);
+            }
+            assert!(preview::plan(&sample).is_some(), "{name}");
+        }
+    }
+}

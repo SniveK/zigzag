@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "टेक्स्ट जोड़ें…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "फ़ॉन्ट एक्सप्लोरर…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "पाथ पर टेक्स्ट"
 
@@ -583,15 +587,15 @@ msgstr "टेक्स्ट में बदलें"
 msgid "View"
 msgstr "व्यू"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "ज़ूम इन"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "ज़ूम आउट"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "पूरा दिखाएँ"
 
@@ -2974,7 +2978,7 @@ msgstr "चौड़ाई"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "साटन कॉलम की चौड़ाई। इसे {limit} से कम रखें।"
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "सिंगल"
 
@@ -3821,7 +3825,7 @@ msgstr "खाता"
 msgid "Screen name"
 msgstr "स्क्रीन नेम"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "रद्द करें"
 
@@ -6922,6 +6926,118 @@ msgstr "अलग करें: यह ग्रुप अपना अलग �
 msgid "Close {group}"
 msgstr "{group} बंद करें"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "नमस्ते"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "लेटरिंग अपडेट नहीं हो सकी: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "पूर्वावलोकन का टेक्स्ट"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "कोई शब्द लिखें"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "फ़ॉन्ट खोजें"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "फ़ॉन्ट का नाम"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "श्रेणी"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "सभी फ़ॉन्ट"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "सेरिफ़"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "सैन्स सेरिफ़"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "हस्तलिपि"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "सजावटी"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "समान चौड़ाई"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "कढ़ाई"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "फ़ॉन्ट एक्सप्लोरर"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "साथ-साथ"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "फ़ॉन्ट इस्तेमाल करें"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "कुछ अक्षर उपलब्ध नहीं हैं"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "व्यू खिसकाने के लिए ड्रैग करें"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "टाँके"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "केवल अक्षर"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "अक्षर की ऊँचाई"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "फ़ॉन्ट की श्रेणियाँ पढ़ी जा रही हैं…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "कोई मेल खाता फ़ॉन्ट नहीं मिला"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "सामान्य"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "बोल्ड"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "इटैलिक"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "बोल्ड इटैलिक"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "फ़ॉन्ट रखने के लिए कोई फ़ोल्डर नहीं है"
@@ -7327,10 +7443,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "कर्सर वाले या चुने हुए अक्षरों के बीच की जगह (कर्सर पर {keys})"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "फ़ॉन्ट खोजें"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BX फ़ॉन्ट: इसके अक्षर वैसे ही सिलते हैं जैसे डिजिटाइज़ किए गए"
 
@@ -7349,10 +7461,6 @@ msgstr "चुनने पर zigzag.diy से डाउनलोड होत
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "इसके अक्षर {size} ऊँचाई पर डिजिटाइज़ हुए थे: उससे इतना अलग साइज़ होने पर स्टिच खिंचते या घने हो जाते हैं।"
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "लेटरिंग अपडेट नहीं हो सकी: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7374,21 +7482,9 @@ msgstr "फ़ॉन्ट जोड़ें"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "फ़ॉन्ट फ़ाइल जोड़ें: BX, TTF या OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "बोल्ड"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "इटैलिक"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "ऊँचाई"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "अक्षर की ऊँचाई"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8874,10 +8970,6 @@ msgstr "पहले"
 #: src/studio/review.rs
 msgid "After"
 msgstr "बाद में"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "साथ-साथ"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11713,10 +11805,6 @@ msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "{n} बार धागा बदलना"
 msgstr[1] "{n} बार धागा बदलना"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "व्यू खिसकाने के लिए ड्रैग करें"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "Metin Ekle…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "Yazı tipi gezgini…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "Yol Üzerinde Yazı"
 
@@ -583,15 +587,15 @@ msgstr "Metne Dönüştür"
 msgid "View"
 msgstr "Görüntü"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "Yakınlaştır"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "Uzaklaştır"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "Sığacak Şekilde Yakınlaştır"
 
@@ -2974,7 +2978,7 @@ msgstr "Genişlik"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "Saten sütun genişliği. {limit}’nin altında tutun."
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "Tek"
 
@@ -3821,7 +3825,7 @@ msgstr "Hesap"
 msgid "Screen name"
 msgstr "Ekran adı"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Vazgeç"
 
@@ -6922,6 +6926,118 @@ msgstr "Ayır: grubu kendi araç çubuğu olarak"
 msgid "Close {group}"
 msgstr "Kapat: {group}"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "Merhaba"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "Yazı güncellenemedi: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "Önizleme metni"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "Bir sözcük yazın"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "Yazı tiplerinde ara"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "Yazı tipi adı"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "Kategori"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "Tüm yazı tipleri"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "Serifli"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "Serifsiz"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "El yazısı"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "Dekoratif"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "Eş aralıklı"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "Nakış"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "Yazı tipi gezgini"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "Yan Yana"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "Yazı tipini kullan"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "Eksik karakterler"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "Görünümü kaydırmak için sürükleyin"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "dikiş"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "Yalnızca yazı"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "Harf yüksekliği"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "Yazı tipi kategorileri okunuyor…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "Eşleşen yazı tipi yok"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "Normal"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "Kalın"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "İtalik"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "Kalın italik"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "Yazı tiplerini saklayacak klasör yok"
@@ -7327,10 +7443,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "İmleçteki veya seçili harflerin arasındaki boşluk (imleçte {keys})"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "Yazı tiplerinde ara"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BX yazı tipi: harfler dijitalleştirildiği gibi işlenir"
 
@@ -7349,10 +7461,6 @@ msgstr "Seçildiğinde zigzag.diy’den indirilir"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "Harfler {size} yüksekliğinde dijitalleştirildi: bundan bu kadar farklı olunca dikişler uzar ya da sıkışır."
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "Yazı güncellenemedi: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7374,21 +7482,9 @@ msgstr "Yazı tipi ekle"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "Yazı tipi dosyası ekle: BX, TTF veya OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "Kalın"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "İtalik"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "Yükseklik"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "Harf yüksekliği"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8874,10 +8970,6 @@ msgstr "Önce"
 #: src/studio/review.rs
 msgid "After"
 msgstr "Sonra"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "Yan Yana"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11713,10 +11805,6 @@ msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "{n} iplik değişimi"
 msgstr[1] "{n} iplik değişimi"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "Görünümü kaydırmak için sürükleyin"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

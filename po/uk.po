@@ -538,6 +538,10 @@ msgid "Add Text…"
 msgstr "Додати текст…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "Огляд шрифтів…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "Текст по контуру"
 
@@ -589,15 +593,15 @@ msgstr "Перетворити на текст"
 msgid "View"
 msgstr "Вигляд"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "Збільшити"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "Зменшити"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "Умістити у вікні"
 
@@ -3023,7 +3027,7 @@ msgstr "Ширина"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "Ширина сатинової колонки. Не перевищуйте {limit}."
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "Одинарний"
 
@@ -3981,7 +3985,7 @@ msgstr "Обліковий запис"
 msgid "Screen name"
 msgstr "Публічне ім’я"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Скасувати"
 
@@ -7263,6 +7267,119 @@ msgstr "Відокремити групу в окрему панель інст�
 msgid "Close {group}"
 msgstr "Закрити {group}"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "Привіт"
+
+#, python-brace-format
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "Не вдалося оновити текст: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "Текст для перегляду"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "Введіть слово"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "Пошук шрифтів"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "Назва шрифту"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "Категорія"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "Усі шрифти"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "Із засічками"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "Без засічок"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "Рукописні"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "Декоративні"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "Моноширинні"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "Для вишивки"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "Огляд шрифтів"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "Поруч"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "Вибрати шрифт"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "Відсутні символи"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "Перетягніть, щоб перемістити зображення"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "стібків"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "Лише напис"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "Висота літер"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "Завантаження категорій шрифтів…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "Відповідних шрифтів немає"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "Звичайний"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "Жирний"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "Курсив"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "Жирний курсив"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "Немає папки для зберігання шрифтів"
@@ -7724,10 +7841,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "Інтервал між літерами біля курсора або між виділеними літерами ({keys} біля курсора)"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "Пошук шрифтів"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "Шрифт BX: літери вишиваються відповідно до їхньої початкової оцифровки"
 
@@ -7747,11 +7860,6 @@ msgstr "Автоматично завантажується з zigzag.diy піс
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "Початкова висота оцифрованих літер – {size}. За такого відхилення від початкового розміру стібки розтягуються або надмірно ущільнюються."
-
-#, python-brace-format
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "Не вдалося оновити текст: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7773,21 +7881,9 @@ msgstr "Додати шрифти"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "Додати файл шрифту: BX, TTF або OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "Жирний"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "Курсив"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "Висота"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "Висота літер"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -9367,10 +9463,6 @@ msgstr "Перед"
 #: src/studio/review.rs
 msgid "After"
 msgstr "Після"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "Поруч"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -12343,10 +12435,6 @@ msgid_plural "{n} thread changes"
 msgstr[0] "Замін нитки: {n}"
 msgstr[1] "Замін нитки: {n}"
 msgstr[2] "Замін нитки: {n}"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "Перетягніть, щоб перемістити зображення"
 
 #, python-brace-format
 #: src/studio/trace_ui.rs

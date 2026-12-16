@@ -113,7 +113,7 @@ impl Studio {
                 // The Mac's menus are the system's, over the window, where
                 // the teacher's pointer can't go: while a lesson uses a
                 // menu, they're here too for it to open (see `teach`).
-                if self.teach.menus() {
+                if self.teach.menus() || self.capture.as_ref().is_some_and(|c| c.menu.is_some()) {
                     self.menu_bar(ui);
                     ui.add_space(4.0);
                 }

@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "添加文字…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "字体浏览器…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "路径文字"
 
@@ -583,15 +587,15 @@ msgstr "转换为文字"
 msgid "View"
 msgstr "显示"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "放大"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "缩小"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "缩放以适合"
 
@@ -2956,7 +2960,7 @@ msgstr "宽度"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "缎纹列宽度。保持在 {limit}以下。"
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "单遍"
 
@@ -3772,7 +3776,7 @@ msgstr "账户"
 msgid "Screen name"
 msgstr "昵称"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -6838,6 +6842,118 @@ msgstr "拖出：将工具组作为单独的工具栏"
 msgid "Close {group}"
 msgstr "关闭{group}"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "你好"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "无法更新文字：{error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "预览文字"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "输入文字"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "搜索字体"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "字体名称"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "类别"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "所有字体"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "衬线体"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "无衬线体"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "手写体"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "装饰字体"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "等宽字体"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "刺绣字体"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "字体浏览器"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "并排"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "使用字体"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "缺少字形"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "拖动以平移视图"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "针"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "仅文字"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "字母高度"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "正在读取字体类别…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "没有匹配的字体"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "常规"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "粗体"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "斜体"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "粗斜体"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "没有用于存放字体的文件夹"
@@ -7231,10 +7347,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "光标处或所选字母之间的间距（光标处可用 {keys}）"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "搜索字体"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BX 字体：字母按数字化时的针迹绣制"
 
@@ -7253,10 +7365,6 @@ msgstr "选择时从 zigzag.diy 下载"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "这些字母按 {size} 高数字化：与此相差这么多，针迹会被拉长或挤密。"
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "无法更新文字：{error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7278,21 +7386,9 @@ msgstr "添加字体"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "添加字体文件：BX、TTF 或 OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "粗体"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "斜体"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "高度"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "字母高度"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8760,10 +8856,6 @@ msgstr "之前"
 #: src/studio/review.rs
 msgid "After"
 msgstr "之后"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "并排"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11576,10 +11668,6 @@ msgstr[0] "{n} 个形状"
 msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "换线 {n} 次"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "拖动以平移视图"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

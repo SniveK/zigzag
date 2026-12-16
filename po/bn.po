@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "টেক্সট যোগ…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "ফন্ট এক্সপ্লোরার…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "পাথে টেক্সট"
 
@@ -583,15 +587,15 @@ msgstr "টেক্সটে রূপান্তর"
 msgid "View"
 msgstr "ভিউ"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "জুম ইন"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "জুম আউট"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "পুরোটা দেখান"
 
@@ -2974,7 +2978,7 @@ msgstr "চওড়া"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "সাটিন কলামের চওড়া। {limit}-এর কম রাখুন।"
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "সিঙ্গল"
 
@@ -3821,7 +3825,7 @@ msgstr "অ্যাকাউন্ট"
 msgid "Screen name"
 msgstr "স্ক্রিন নাম"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "বাতিল"
 
@@ -6922,6 +6926,118 @@ msgstr "আলাদা করুন: গ্রুপটি নিজের এ�
 msgid "Close {group}"
 msgstr "{group} বন্ধ করুন"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "হ্যালো"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "লেটারিং আপডেট করা যায়নি: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "প্রিভিউয়ের লেখা"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "একটি শব্দ লিখুন"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "ফন্ট খুঁজুন"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "ফন্টের নাম"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "বিভাগ"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "সব ফন্ট"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "সেরিফ"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "স্যান্স সেরিফ"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "হাতের লেখা"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "আলংকারিক"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "সমান প্রস্থ"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "এমব্রয়ডারি"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "ফন্ট এক্সপ্লোরার"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "পাশাপাশি"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "ফন্ট ব্যবহার করুন"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "কিছু অক্ষর নেই"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "সরাতে টেনে আনুন"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "ফোঁড়"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "শুধু লেখা"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "অক্ষরের উচ্চতা"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "ফন্টের বিভাগ পড়া হচ্ছে…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "কোনো মিল পাওয়া যায়নি"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "সাধারণ"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "বোল্ড"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "ইটালিক"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "বোল্ড ইটালিক"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "ফন্ট রাখার মতো ফোল্ডার নেই"
@@ -7327,10 +7443,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "কার্সরের জায়গায় বা সিলেক্ট করা অক্ষরের মাঝের ফাঁক (কার্সরে {keys})"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "ফন্ট খুঁজুন"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BX ফন্ট: অক্ষরগুলো যেভাবে ডিজিটাইজ করা, সেভাবেই সেলাই হয়"
 
@@ -7349,10 +7461,6 @@ msgstr "বাছলে zigzag.diy থেকে ডাউনলোড হয়"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "অক্ষরগুলো {size} উচ্চতায় ডিজিটাইজ করা: মাপ এত আলাদা হলে স্টিচ টেনে লম্বা বা গাদাগাদি হয়।"
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "লেটারিং আপডেট করা যায়নি: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7374,21 +7482,9 @@ msgstr "ফন্ট যোগ করুন"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "ফন্ট ফাইল যোগ করুন: BX, TTF বা OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "বোল্ড"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "ইটালিক"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "উচ্চতা"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "অক্ষরের উচ্চতা"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8874,10 +8970,6 @@ msgstr "আগে"
 #: src/studio/review.rs
 msgid "After"
 msgstr "পরে"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "পাশাপাশি"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11713,10 +11805,6 @@ msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "{n}টি সুতা বদল"
 msgstr[1] "{n}টি সুতা বদল"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "সরাতে টেনে আনুন"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "テキストを追加…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "フォントブラウザ…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "パス上文字"
 
@@ -583,15 +587,15 @@ msgstr "テキストに変換"
 msgid "View"
 msgstr "表示"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "拡大"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "縮小"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "全体を表示"
 
@@ -2956,7 +2960,7 @@ msgstr "幅"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "サテンコラムの幅。{limit} 未満にしてください。"
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "1 重"
 
@@ -3772,7 +3776,7 @@ msgstr "アカウント"
 msgid "Screen name"
 msgstr "表示名"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -6838,6 +6842,118 @@ msgstr "切り離す：グループを独立したツールバーに"
 msgid "Close {group}"
 msgstr "{group} を閉じる"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "こんにちは"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "文字を更新できませんでした：{error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "プレビューテキスト"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "単語を入力"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "フォントを検索"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "フォント名"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "カテゴリ"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "すべてのフォント"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "セリフ"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "サンセリフ"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "筆記体"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "装飾体"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "等幅"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "刺繍用"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "フォントブラウザ"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "左右に並べる"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "このフォントを使用"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "字形がありません"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "ドラッグで表示位置を移動"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "針"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "文字のみ"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "文字の高さ"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "フォントのカテゴリを読み込み中…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "一致するフォントがありません"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "標準"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "太字"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "斜体"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "太字斜体"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "フォントを保存するフォルダーがありません"
@@ -7231,10 +7347,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "カーソル位置または選択した文字の間隔（カーソル位置では{keys}）"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "フォントを検索"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "BXフォント：文字はデジタイズされたとおりに縫われます"
 
@@ -7253,10 +7365,6 @@ msgstr "選択すると zigzag.diy からダウンロードします"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "文字は高さ {size} でデジタイズされています。ここまで変えると、針目が伸びたり詰まったりします。"
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "文字を更新できませんでした：{error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7278,21 +7386,9 @@ msgstr "フォントを追加"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "フォントファイルを追加：BX、TTF、OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "太字"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "斜体"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "高さ"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "文字の高さ"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8760,10 +8856,6 @@ msgstr "変更前"
 #: src/studio/review.rs
 msgid "After"
 msgstr "変更後"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "左右に並べる"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11576,10 +11668,6 @@ msgstr[0] "{n} 個のシェイプ"
 msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "糸替え {n} 回"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "ドラッグで表示位置を移動"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

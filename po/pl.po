@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "Dodaj tekst…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "Przeglądarka czcionek…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "Tekst na ścieżce"
 
@@ -583,15 +587,15 @@ msgstr "Zamień na tekst"
 msgid "View"
 msgstr "Widok"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "Powiększ"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "Pomniejsz"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "Dopasuj do okna"
 
@@ -2992,7 +2996,7 @@ msgstr "Szerokość"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "Szerokość kolumny satynowej. Nie przekraczaj {limit}."
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "Pojedynczy"
 
@@ -3870,7 +3874,7 @@ msgstr "Konto"
 msgid "Screen name"
 msgstr "Pseudonim"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -7006,6 +7010,118 @@ msgstr "Odłącz: grupa jako osobny pasek narzędzi"
 msgid "Close {group}"
 msgstr "Zamknij {group}"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "Cześć"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "Nie można zaktualizować napisu: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "Tekst podglądu"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "Wpisz słowo"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "Szukaj czcionek"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "Nazwa czcionki"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "Kategoria"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "Wszystkie czcionki"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "Szeryfowe"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "Bezszeryfowe"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "Odręczne"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "Ozdobne"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "Stała szerokość"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "Hafciarskie"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "Przeglądarka czcionek"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "Obok siebie"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "Użyj czcionki"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "Brakujące znaki"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "Przeciągnij, aby przesunąć widok"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "ściegów"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "Tylko napis"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "Wysokość liter"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "Wczytywanie kategorii czcionek…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "Brak pasujących czcionek"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "Zwykła"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "Pogrubienie"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "Kursywa"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "Pogrubiona kursywa"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "Brak folderu na czcionki"
@@ -7423,10 +7539,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "Odstęp między literami przy kursorze lub zaznaczonymi ({keys} przy kursorze)"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "Szukaj czcionek"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "Czcionka BX: litery są haftowane tak, jak je zdigitalizowano"
 
@@ -7445,10 +7557,6 @@ msgstr "Pobierana z zigzag.diy po wybraniu"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "Litery zdigitalizowano na wysokość {size}: tak daleko od tego ściegi się rozciągają lub zagęszczają."
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "Nie można zaktualizować napisu: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7470,21 +7578,9 @@ msgstr "Dodaj czcionki"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "Dodaj plik czcionki: BX, TTF lub OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "Pogrubienie"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "Kursywa"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "Wysokość"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "Wysokość liter"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8988,10 +9084,6 @@ msgstr "Przed"
 #: src/studio/review.rs
 msgid "After"
 msgstr "Po"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "Obok siebie"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11850,10 +11942,6 @@ msgid_plural "{n} thread changes"
 msgstr[0] "{n} zmiana nici"
 msgstr[1] "{n} zmiany nici"
 msgstr[2] "{n} zmian nici"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "Przeciągnij, aby przesunąć widok"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

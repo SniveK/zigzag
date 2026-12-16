@@ -11,6 +11,7 @@ use zigzag::{i18n::tr, i18n::trc, tr, trn};
 
 #[derive(Default)]
 pub struct LetteringState {
+    pub explorer: Option<crate::font_explorer::Explorer>,
     /// The "Add text" window, when open (Object › Add Text…).
     pub new: Option<TextSpec>,
     /// Edits to the selected lettering object: (uid, settings).
@@ -723,11 +724,11 @@ impl Studio {
                     committed |= done(&r);
                 });
                 fm.row(tr("Font"), |ui, lid| {
-                    // (Room at its right for Add Fonts, on the same line: a
+                    // (Room at its right for Font Explorer and Add Fonts: a
                     // long name is cut short within the menu's width, not
                     // let grow past it, as a combo box's text otherwise is.)
                     let add = 22.0 + ui.spacing().item_spacing.x;
-                    let w = (ui.available_width() - add).clamp(40.0, 170.0);
+                    let w = (ui.available_width() - 2.0 * add).clamp(36.0, 170.0);
                     let r = ui
                         .scope(|ui| {
                             ui.set_max_width(w);
@@ -745,6 +746,11 @@ impl Studio {
                     }
                     let r = r.response.labelled_by(lid);
                     committed |= r.changed();
+                    if icon_button(ui, crate::icons::Icon::FontExplorer, tr("Font Explorer"), false, 22.0)
+                        .clicked()
+                    {
+                        crate::font_explorer::request(ui, panel.map(|(_, (_, uid))| uid));
+                    }
                     // Add Fonts: a BX font (Embrilliance's), or an outline
                     // font's file. (The studio asks which: see
                     // `add_font_asked`.)

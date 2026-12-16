@@ -315,6 +315,15 @@ impl Studio {
                 // The Cloud Designs window (File › Open from Cloud…).
                 Ok("cloud") => s.open_library(),
                 Ok("select") => s.select_index(Some(0)),
+                Ok(view @ ("lettering" | "font-explorer" | "font-compare" | "font-zoom")) => {
+                    s.dock.reveal(crate::dock::PanelId::Lettering);
+                    if view != "lettering" {
+                        s.run_action(crate::commands::Action::FontExplorer);
+                        if let Some(explorer) = &mut s.lettering.explorer {
+                            explorer.capture(view);
+                        }
+                    }
+                }
                 // The Stitch panel with the dock to itself (all it says
                 // of the object `--select` names); and with the Fill Angle
                 // tool in hand too: the fill's angle, or the line its rows
@@ -1144,8 +1153,8 @@ impl Studio {
         self.paint_stitches_in(painter, rect, &self.ws.view, d, opt, slot, generation)
     }
 
-    /// [`Studio::paint_stitches`] through any view. Slots from 2 are the
-    /// panes of a comparison (see `review`).
+    /// [`Studio::paint_stitches`] through any view. Slots 2 and 3 are
+    /// for the Font Explorer, and slots from 4 are the review panes.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn paint_stitches_in(
         &self,
@@ -1945,7 +1954,11 @@ impl eframe::App for Studio {
                 if self.teach.busy() && crate::teach::of_files(a) {
                     self.teach_interrupt();
                 }
-                if !self.previewing() && self.names_window.is_none() && !self.teach.busy() {
+                if !self.previewing()
+                    && self.names_window.is_none()
+                    && self.lettering.explorer.is_none()
+                    && !self.teach.busy()
+                {
                     self.run_action(a);
                 }
             }
@@ -2342,6 +2355,7 @@ impl Studio {
     /// on the window).
     pub(crate) fn mid_gesture_own(&self) -> bool {
         self.previewing()
+            || self.lettering.explorer.is_some()
             || self.file_dialog_open()
             || self.ws.drag.is_some()
             || self.ws.path_edit.drag.is_some()
@@ -2720,8 +2734,11 @@ impl Studio {
         self.floating_panels(&ctx);
         self.torn_toolbars(&ctx);
         self.panel_drag(&ctx);
-        self.text_window(&ctx);
-        self.typing_box(&ctx, self.ws.canvas_rect);
+        if self.lettering.explorer.is_none() {
+            self.text_window(&ctx);
+            self.typing_box(&ctx, self.ws.canvas_rect);
+        }
+        self.font_explorer_window(&ctx);
         self.note_editor(&ctx);
         self.annotation_bar(&ctx);
         crate::profile::mark("typing_box");
@@ -2814,7 +2831,11 @@ impl Studio {
     /// dialog with a live preview, or Export Names. (Like the native menu,
     /// which is shut behind them too.)
     fn modal_open(&self) -> bool {
-        self.pattern_editor.is_some() || self.previewing() || self.names_window.is_some() || self.guide_window_open()
+        self.pattern_editor.is_some()
+            || self.previewing()
+            || self.names_window.is_some()
+            || self.lettering.explorer.is_some()
+            || self.guide_window_open()
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {

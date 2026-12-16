@@ -45,6 +45,7 @@ mod export_all;
 mod file_dialog;
 mod film;
 mod flyout;
+mod font_explorer;
 mod fonts;
 // (Read by the agent's guide to the window, its tests and, through
 // docs/glossary.json, the website.)
@@ -80,6 +81,7 @@ mod planner;
 mod platform;
 mod popup_order;
 mod profile;
+mod preview_zoom;
 mod recent;
 mod remote;
 mod reference_images;

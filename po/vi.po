@@ -532,6 +532,10 @@ msgid "Add Text…"
 msgstr "Thêm chữ…"
 
 #: src/studio/commands.rs
+msgid "Font Explorer…"
+msgstr "Duyệt phông chữ…"
+
+#: src/studio/commands.rs
 msgid "Type on a Path"
 msgstr "Chữ theo đường"
 
@@ -583,15 +587,15 @@ msgstr "Chuyển thành chữ"
 msgid "View"
 msgstr "Xem"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom In"
 msgstr "Phóng to"
 
-#: src/studio/commands.rs src/studio/trace_ui/controls.rs
+#: src/studio/commands.rs src/studio/preview_zoom.rs
 msgid "Zoom Out"
 msgstr "Thu nhỏ"
 
-#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/trace_ui/controls.rs src/studio/zoom.rs
+#: src/studio/app.rs src/studio/chrome.rs src/studio/commands.rs src/studio/preview_zoom.rs src/studio/zoom.rs
 msgid "Zoom to Fit"
 msgstr "Vừa cửa sổ"
 
@@ -2956,7 +2960,7 @@ msgstr "Rộng"
 msgid "Satin column width. Keep it under {limit}."
 msgstr "Bề rộng cột satin. Nên dưới {limit}."
 
-#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/taskbar.rs
+#: src/editor/tools/brush.rs src/studio/dock.rs src/studio/font_explorer.rs src/studio/taskbar.rs
 msgid "Single"
 msgstr "Đơn"
 
@@ -3772,7 +3776,7 @@ msgstr "Tài khoản"
 msgid "Screen name"
 msgstr "Tên hiển thị"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/font_explorer.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Hủy"
 
@@ -6838,6 +6842,118 @@ msgstr "Tách ra: nhóm thành một thanh công cụ riêng"
 msgid "Close {group}"
 msgstr "Đóng {group}"
 
+#: src/studio/font_explorer.rs
+msgid "Hello"
+msgstr "Xin chào"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Couldn't update lettering: {error}"
+msgstr "Không cập nhật được chữ thêu: {error}"
+
+#: src/studio/font_explorer.rs
+msgid "Preview text"
+msgstr "Văn bản xem trước"
+
+#: src/studio/font_explorer.rs
+msgid "Type a word"
+msgstr "Nhập một từ"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Search fonts"
+msgstr "Tìm phông"
+
+#: src/studio/font_explorer.rs
+msgid "Font name"
+msgstr "Tên phông chữ"
+
+#: src/studio/font_explorer.rs
+msgid "Category"
+msgstr "Danh mục"
+
+#: src/studio/font_explorer.rs
+msgid "All fonts"
+msgstr "Tất cả phông chữ"
+
+#: src/studio/font_explorer.rs
+msgid "Serif"
+msgstr "Có chân"
+
+#: src/studio/font_explorer.rs
+msgid "Sans serif"
+msgstr "Không chân"
+
+#: src/studio/font_explorer.rs
+msgid "Script"
+msgstr "Viết tay"
+
+#: src/studio/font_explorer.rs
+msgid "Display"
+msgstr "Trang trí"
+
+#: src/studio/font_explorer.rs
+msgid "Monospace"
+msgstr "Đơn cách"
+
+#: src/studio/font_explorer.rs
+msgid "Embroidery"
+msgstr "Thêu"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs
+msgid "Font Explorer"
+msgstr "Duyệt phông chữ"
+
+#: src/studio/font_explorer.rs src/studio/review.rs
+msgid "Side by Side"
+msgstr "Cạnh nhau"
+
+#: src/studio/font_explorer.rs
+msgid "Use Font"
+msgstr "Dùng phông chữ"
+
+#: src/studio/font_explorer.rs
+msgid "Missing glyphs"
+msgstr "Thiếu ký tự"
+
+#: src/studio/font_explorer.rs src/studio/trace_ui.rs
+msgid "Drag to pan"
+msgstr "Kéo để di chuyển vùng xem"
+
+#: src/studio/font_explorer.rs
+msgid "stitches"
+msgstr "mũi thêu"
+
+#: src/studio/font_explorer.rs
+msgid "Lettering only"
+msgstr "Chỉ phần chữ"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Letter height"
+msgstr "Chiều cao chữ"
+
+#: src/studio/font_explorer.rs
+msgid "Reading font categories…"
+msgstr "Đang đọc danh mục phông chữ…"
+
+#: src/studio/font_explorer.rs
+msgid "No matching fonts"
+msgstr "Không có phông chữ phù hợp"
+
+#: src/studio/font_explorer.rs
+msgid "Regular"
+msgstr "Thường"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Bold"
+msgstr "Đậm"
+
+#: src/studio/font_explorer.rs src/studio/lettering.rs src/studio/taskbar.rs
+msgid "Italic"
+msgstr "Nghiêng"
+
+#: src/studio/font_explorer.rs
+msgid "Bold Italic"
+msgstr "Đậm nghiêng"
+
 #: src/studio/fonts.rs
 msgid "There's no folder to keep fonts in"
 msgstr "Không có thư mục để lưu phông chữ"
@@ -7231,10 +7347,6 @@ msgid "Space between the letters at the cursor, or those selected ({keys} at the
 msgstr "Khoảng cách giữa hai chữ ở con trỏ, hoặc các chữ đang chọn ({keys} tại con trỏ)"
 
 #: src/studio/lettering.rs
-msgid "Search fonts"
-msgstr "Tìm phông"
-
-#: src/studio/lettering.rs
 msgid "BX font: its letters are stitched as they were digitized"
 msgstr "Phông BX: chữ thêu đúng như khi được đánh mẫu"
 
@@ -7253,10 +7365,6 @@ msgstr "Tải từ zigzag.diy khi được chọn"
 #: src/studio/lettering.rs
 msgid "Its letters were digitized {size} tall: this far from that, their stitches stretch or crowd."
 msgstr "Chữ được đánh mẫu ở cỡ cao {size}: lệch cỡ này nhiều thì mũi bị giãn hoặc dồn."
-
-#: src/studio/lettering.rs
-msgid "Couldn't update lettering: {error}"
-msgstr "Không cập nhật được chữ thêu: {error}"
 
 #: src/studio/lettering.rs src/studio/personalise.rs
 msgid "Text"
@@ -7278,21 +7386,9 @@ msgstr "Thêm phông"
 msgid "Add a font file: BX, TTF or OTF"
 msgstr "Thêm file phông: BX, TTF hoặc OTF"
 
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Bold"
-msgstr "Đậm"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Italic"
-msgstr "Nghiêng"
-
 #: src/studio/lettering.rs src/studio/shapes.rs
 msgid "Height"
 msgstr "Cao"
-
-#: src/studio/lettering.rs src/studio/taskbar.rs
-msgid "Letter height"
-msgstr "Chiều cao chữ"
 
 #: src/studio/lettering.rs
 msgid "Tracking"
@@ -8760,10 +8856,6 @@ msgstr "Trước"
 #: src/studio/review.rs
 msgid "After"
 msgstr "Sau"
-
-#: src/studio/review.rs
-msgid "Side by Side"
-msgstr "Cạnh nhau"
 
 #: src/studio/review.rs
 msgid "This was in another document"
@@ -11576,10 +11668,6 @@ msgstr[0] "{n} hình"
 msgid "{n} thread change"
 msgid_plural "{n} thread changes"
 msgstr[0] "{n} lần thay chỉ"
-
-#: src/studio/trace_ui.rs
-msgid "Drag to pan"
-msgstr "Kéo để di chuyển vùng xem"
 
 #: src/studio/trace_ui.rs
 msgid "+{n}"

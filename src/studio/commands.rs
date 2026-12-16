@@ -83,6 +83,7 @@ pub enum Action {
     GroupColors,
     RecolorArtwork,
     AddText,
+    FontExplorer,
     Tool(Tool),
     ToggleGrid,
     ToggleRulers,
@@ -528,6 +529,7 @@ pub fn menus() -> Vec<(&'static str, Vec<Entry>)> {
             "Type",
             vec![
                 Item(Action::AddText, "Add Text…", None),
+                Item(Action::FontExplorer, "Font Explorer…", None),
                 Item(Action::TypeOnPath, "Type on a Path", None),
                 Sep,
                 Sub(
@@ -1450,6 +1452,7 @@ impl Studio {
             Action::EditRoute => self.edit_route_as_path(),
             Action::ClearRoute => self.clear_routes(),
             Action::AddText => self.open_text_window(),
+            Action::FontExplorer => self.open_font_explorer(),
             Action::Tool(t) => self.set_tool(t),
             Action::ToggleRulers => self.ws.view_tools.rulers = !self.ws.view_tools.rulers,
             Action::ToggleGuides => self.ws.view_tools.hide_guides = !self.ws.view_tools.hide_guides,
@@ -1764,6 +1767,9 @@ impl Studio {
                     })
                     .response;
                 ui.data_mut(|d| d.insert_temp(hangs_from, title_resp.rect.bottom()));
+                if self.capture.as_ref().and_then(|c| c.menu.as_deref()) == Some(title) {
+                    egui::Popup::open_id(&ctx, egui::Popup::menu(&title_resp).get_id());
+                }
             }
         });
     }

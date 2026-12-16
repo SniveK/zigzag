@@ -342,9 +342,13 @@ pub(super) fn vp3_from_stream(d: &Design, cmds: &[Cmd]) -> anyhow::Result<Vec<u8
         be32(&mut f, units(fx - cx));
         be32(&mut f, units(cy - fy));
         let color = d.blocks.get(bi).map(|b| b.color).unwrap_or([0, 0, 0]);
-        f.extend_from_slice(&[
-            0x01, 0x00, color[0], color[1], color[2], 0, 0, 0, 0x05, 0x28,
-        ]);
+        if let Some(thread) = d.vp3_threads.get(&bi).filter(|t| t.color() == color) {
+            f.extend_from_slice(thread.bytes());
+        } else {
+            f.extend_from_slice(&[
+                0x01, 0x00, color[0], color[1], color[2], 0, 0, 0, 0x05, 0x28,
+            ]);
+        }
         str8(&mut f, "");
         str8(
             &mut f,

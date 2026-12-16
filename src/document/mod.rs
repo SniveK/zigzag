@@ -679,11 +679,11 @@ impl Document {
             let originals: HashMap<String, crate::formats::read::OriginalThread> = doc
                 .descendants()
                 .filter_map(|n| {
-                    let v = n.attribute(crate::formats::read::THREAD_ATTR)?;
-                    Some((
-                        n.attribute("id")?.to_string(),
-                        crate::formats::read::OriginalThread::parse(v)?,
-                    ))
+                    use crate::formats::read::{OriginalThread, THREAD_ATTR, VP3_ATTR, Vp3Thread};
+                    let mut t = OriginalThread::parse(n.attribute(THREAD_ATTR)?)?;
+                    t.vp3 = n.attribute(VP3_ATTR).and_then(Vp3Thread::parse)
+                        .filter(|v| Some(v.color()) == t.color);
+                    Some((n.attribute("id")?.to_string(), t))
                 })
                 .collect();
             let group_names: HashMap<String, String> = doc
@@ -1083,18 +1083,24 @@ impl Document {
         });
         // usvg drops private attributes. Carry the original threads by
         // path id before prepare_ids disambiguates a second placement.
-        use crate::formats::read::THREAD_ATTR;
+        use crate::formats::read::{THREAD_ATTR, VP3_ATTR};
         let normalized = if fragment.contains(THREAD_ATTR) {
             let source = svg::parse_xml(fragment)?;
             let threads: HashMap<_, _> = source.descendants()
-                .filter_map(|n| Some((n.attribute("id")?, n.attribute(THREAD_ATTR)?)))
+                .filter_map(|n| {
+                    Some((n.attribute("id")?, (n.attribute(THREAD_ATTR)?, n.attribute(VP3_ATTR))))
+                })
                 .collect();
             let doc = svg::parse_xml(&normalized)?;
             let edits = doc.descendants().filter_map(|n| {
                 let id = n.attribute_node("id")?;
-                let thread = xml_escape(threads.get(id.value())?);
+                let (thread, vp3) = threads.get(id.value())?;
+                let mut attrs = format!(r#" {THREAD_ATTR}="{}""#, xml_escape(thread));
+                if let Some(data) = vp3 {
+                    attrs.push_str(&format!(r#" {VP3_ATTR}="{}""#, xml_escape(data)));
+                }
                 let at = id.range().end;
-                Some((at..at, format!(r#" {THREAD_ATTR}="{thread}""#)))
+                Some((at..at, attrs))
             }).collect();
             apply_edits(&normalized, edits)
         } else {
@@ -1698,6 +1704,9 @@ impl Document {
             // allowed isn't dropped for a rounding error in its length.)
             min_stitch: self.settings.min_stitch_mm * 10.0 - 1e-6,
             letters: self.letter_marks(),
+            vp3_threads: self.originals.iter().filter_map(|(id, t)| {
+                t.vp3.as_ref().map(|v| (id.clone(), v.clone()))
+            }).collect(),
             ..Default::default()
         }
     }

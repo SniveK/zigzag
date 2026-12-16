@@ -27,6 +27,7 @@ pub struct StitchBlock {
     /// The thread as the file names it, where it does (PES from version 5,
     /// VP3, ZHS, EXP with an INF).
     pub thread: Option<FileThread>,
+    pub vp3: Option<Vp3Thread>,
 }
 
 /// A thread as a machine file names it: its maker (and line), number and
@@ -84,12 +85,44 @@ impl FileThread {
 /// recolored, so the file's own colors can be named and put back.
 pub const THREAD_ATTR: &str = "data-zigzag-thread";
 
+/// The numeric part of a VP3 thread record. Keep the codes as supplied:
+/// weight and type are not a diameter or a material specification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Vp3Thread(Vec<u8>);
+
+pub const VP3_ATTR: &str = "data-zigzag-vp3";
+
+impl Vp3Thread {
+    fn new(bytes: &[u8]) -> Option<Self> {
+        let count = usize::from(*bytes.first()?);
+        (count > 0 && bytes.len() == 4 + count * 6).then(|| Self(bytes.to_vec()))
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        use base64::Engine;
+        // At most 255 shades, even on an untrusted SVG.
+        if value.len() > 2048 {
+            return None;
+        }
+        Self::new(&base64::engine::general_purpose::STANDARD.decode(value).ok()?)
+    }
+
+    pub fn color(&self) -> [u8; 3] {
+        [self.0[2], self.0[3], self.0[4]]
+    }
+
+    pub(super) fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 /// An object's thread as the file gave it (see [`THREAD_ATTR`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OriginalThread {
     /// `None`: the file gave no color.
     pub color: Option<[u8; 3]>,
     pub thread: Option<FileThread>,
+    pub vp3: Option<Vp3Thread>,
 }
 
 impl OriginalThread {
@@ -112,6 +145,7 @@ impl OriginalThread {
         };
         Some(OriginalThread {
             color: Some(color),
+            vp3: None,
             thread: (thread != FileThread::default()).then_some(thread),
         })
     }
@@ -130,11 +164,22 @@ impl OriginalThread {
 }
 
 impl StitchBlock {
+    fn thread_attributes(&self) -> String {
+        use base64::Engine;
+        let mut attrs = format!(r#" {THREAD_ATTR}="{}""#, attr_escape(&self.original().format()));
+        if let Some(t) = &self.vp3 {
+            let data = base64::engine::general_purpose::STANDARD.encode(t.bytes());
+            let _ = write!(attrs, r#" {VP3_ATTR}="{data}""#);
+        }
+        attrs
+    }
+
     /// The thread this block was given, as kept on its objects.
     pub fn original(&self) -> OriginalThread {
         OriginalThread {
             color: self.given.then_some(self.color),
             thread: self.thread.clone(),
+            vp3: self.vp3.clone(),
         }
     }
 }
@@ -851,20 +896,17 @@ fn read_vp3(d: &[u8]) -> Result<StitchFile> {
                 bld.pos = start;
                 bld.jumped = true;
             }
-            // The thread: one color for plain thread, several for variegated
-            // (the first is shown).
+            // Count, transition, six bytes per shade (RGB, parts, length),
+            // type and weight. Keep even records without a thread name.
+            let at = f.at;
             let shades = f.u8()?;
-            f.u8()?; // transition
-            let mut color = [0u8; 3];
-            for m in 0..shades {
-                let rgb = f.take(3)?;
-                if m == 0 {
-                    color = [rgb[0], rgb[1], rgb[2]];
-                }
-                f.take(3)?; // parts, length
+            f.take(3 + 6 * usize::from(shades))?;
+            if f.at > end {
+                bail!("VP3 thread block is truncated");
             }
-            colors.push(color);
-            f.take(2)?; // thread type, weight
+            let thread = Vp3Thread::new(&d[at..f.at]);
+            colors.push(thread.as_ref().map_or([0; 3], Vp3Thread::color));
+            bld.blocks.last_mut().unwrap().vp3 = thread;
             let number = f.string()?;
             let name = f.string()?;
             let brand = f.string()?;
@@ -1046,7 +1088,7 @@ fn to_svg_in_group(f: &StitchFile, group: Option<&str>, preserve_changes: bool) 
                     blk.color[1],
                     blk.color[2],
                     if f.opened {
-                        format!(r#" {THREAD_ATTR}="{}""#, attr_escape(&blk.original().format()))
+                        blk.thread_attributes()
                     } else {
                         String::new()
                     }
@@ -1063,7 +1105,7 @@ fn to_svg_in_group(f: &StitchFile, group: Option<&str>, preserve_changes: bool) 
         );
         let _ = writeln!(s, r#"  <g id="color_{}">"#, bi + 1);
         let original = if f.opened {
-            format!(r#" {THREAD_ATTR}="{}""#, attr_escape(&blk.original().format()))
+            blk.thread_attributes()
         } else {
             String::new()
         };
@@ -1481,12 +1523,52 @@ mod tests {
     }
 
     #[test]
+    fn vp3_shades_survive_an_editable_svg_round_trip() {
+        use crate::document::Document;
+        let mut d = sample();
+        let bytes = [2, 1, 237, 23, 31, 2, 0, 90, 10, 85, 163, 3, 1, 42, 7, 30];
+        let t = Vp3Thread::new(&bytes).unwrap();
+        d.vp3_threads.insert(0, t.clone());
+        let file = read_stitch_file(&more::write_vp3(&d).unwrap(), "vp3").unwrap();
+        assert_eq!(file.blocks[0].vp3.as_ref(), Some(&t));
+        let doc = Document::from_svg(&to_svg(&file), "t", None).unwrap();
+        let saved = doc.to_svg().unwrap();
+        let mut reopened = Document::from_svg(&saved, "t", None).unwrap();
+        let plan = reopened.plan();
+        let out = more::write_vp3(&plan).unwrap();
+        assert!(out.windows(bytes.len()).any(|w| w == bytes));
+        assert_eq!(plan.vp3_threads.get(&0), Some(&t));
+        assert_ne!(plan.vp3_threads.get(&1), Some(&t));
+
+        // Neither changing a plan's colour nor recolouring the source
+        // should reintroduce the old shades at export.
+        let mut changed = plan;
+        changed.blocks[0].color = [4, 5, 6];
+        let out = more::write_vp3(&changed).unwrap();
+        assert!(!out.windows(bytes.len()).any(|w| w == bytes));
+        for shape in &mut reopened.shapes {
+            shape.color = [4, 5, 6];
+        }
+        assert!(reopened.plan().vp3_threads.is_empty());
+    }
+
+    #[test]
+    fn malformed_vp3_records_are_ignored_in_svg() {
+        assert!(Vp3Thread::parse("not base64!").is_none());
+        assert!(Vp3Thread::parse("AgAAAA==").is_none());
+        assert!(Vp3Thread::parse(&"A".repeat(2052)).is_none());
+        assert!(Vp3Thread::new(&[0; 4]).is_none());
+        assert!(Vp3Thread::new(&[1; 11]).is_none());
+    }
+
+    #[test]
     fn original_threads_read_back_as_written() {
         for o in [
             OriginalThread::default(),
-            OriginalThread { color: Some([1, 2, 3]), thread: None },
+            OriginalThread { color: Some([1, 2, 3]), ..Default::default() },
             OriginalThread {
                 color: Some([255, 0, 16]),
+                vp3: None,
                 thread: Some(FileThread {
                     brand: "Isacord".into(),
                     number: "0700".into(),

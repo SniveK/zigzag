@@ -63,6 +63,15 @@ cargo run --profile trial --features gui --bin zigzag-studio
 To try Bluetooth upload to a Brother Skitch, use `--features gui,ble` in
 the last command.
 
+### Optional pre-commit checks
+
+If you use [pre-commit](https://pre-commit.com/), run `pre-commit install` to
+check staged files and run the workspace tests on Rust or TOML changes.
+To try the checks without installing a Git hook, run `pre-commit run`.
+Workspace formatting and strict lint checks can report issues outside your
+change. Run them separately with `pre-commit run cargo-fmt --hook-stage manual --all-files`
+or `pre-commit run cargo-clippy --hook-stage manual --all-files`.
+
 ## Using AI
 
 AI-assisted contributions are welcome. You're responsible for what you

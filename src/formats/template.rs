@@ -754,7 +754,7 @@ mod tests {
             .marks
             .iter()
             .filter_map(|m| match m {
-                Mark::Line { pts, closed: true, .. } => Some(bbox(&[pts.clone()]).min.y),
+                Mark::Line { pts, closed: true, .. } => Some(bbox(std::slice::from_ref(pts)).min.y),
                 _ => None,
             })
             .fold(f64::MAX, f64::min);

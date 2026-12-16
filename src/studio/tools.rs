@@ -2037,6 +2037,7 @@ impl Studio {
                     let doc = Document::open(&p).map_err(|e| format!("{e:#}"));
                     doc.map(|d| {
                         self.open_document(d);
+                        self.follow_app_machine();
                         self.replan_soon();
                         ToolResult::json(&self.design_json())
                     })
@@ -2066,6 +2067,7 @@ impl Studio {
                 match i {
                     Some(i) => {
                         self.switch_tab(i);
+                        self.follow_app_machine();
                         self.replan_soon();
                         Ok(ToolResult::json(&self.documents_json()))
                     }
@@ -6156,6 +6158,28 @@ mod tests {
         assert_eq!(s.active_tab(), 1);
         assert!(s.ed.doc.shapes.is_empty(), "live doc is the new tab's");
         assert_eq!(s.tabs.list[0].doc.shapes.len(), 4);
+    }
+
+    #[test]
+    fn tool_open_and_switch_follow_the_app_machine_without_a_frame() {
+        let mut s = Studio::with_file(None, None);
+        s.ws.machines.current = Some("brother-skitch".into());
+        let path = std::env::temp_dir().join(format!("zigzag-hoop-{}.svg", std::process::id()));
+        std::fs::write(&path, BADGE).unwrap();
+        let opened = s.run_tool("open_file", &json!({ "path": path }));
+        let _ = std::fs::remove_file(path);
+        let doc = &ok(opened)["document"];
+        assert_eq!(doc["machine"]["id"], "brother-skitch");
+        assert_eq!(doc["hoop"]["width_mm"], 100.0);
+        assert_eq!(s.ed.doc.settings.machine, s.ed.stable.settings.machine);
+        assert!(!s.ed.modified);
+
+        ok(s.run_tool("new_document", &json!({})));
+        s.ws.machines.current = Some("brother-5x7".into());
+        ok(s.run_tool("switch_document", &json!({ "index": 0 })));
+        assert_eq!(s.ed.doc.settings.machine.as_deref(), Some("brother-5x7"));
+        assert_eq!(s.ed.doc.settings.hoop, (100.0, 100.0));
+        assert!(!s.ed.modified);
     }
 
     #[test]

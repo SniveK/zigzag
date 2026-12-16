@@ -282,6 +282,12 @@ fn main() -> eframe::Result {
         // No window: the same tools, on a document only the agent sees.
         let mut studio = app::Studio::with_file(paths.into_iter().next(), select);
         studio.load_machines();
+        // A file on the command line was planned before loading the machine.
+        // There is no window update to bring it in line before the first tool.
+        studio.follow_app_machine();
+        if studio.ed.dirty {
+            studio.replan();
+        }
         studio.prefs = settings::Prefs::load();
         studio.apply_agent_log();
         let instructions = format!(

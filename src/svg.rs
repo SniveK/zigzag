@@ -738,7 +738,121 @@ pub fn parse_tree(data: &[u8]) -> Result<usvg::Tree> {
         .flatten()
         .and_then(|t| parse_xml(t).ok());
     let opt = text_options(doc.as_ref(), may_have_text);
-    usvg::Tree::from_data(data, &opt).context("parsing SVG")
+    match &doc {
+        Some(doc) => tree_of(doc, &opt),
+        None => usvg::Tree::from_data(data, &opt).context("parsing SVG"),
+    }
+}
+
+/// The usvg tree of a parsed SVG, with text that is one straight line.
+///
+/// usvg leaves out a text whose outline has no width or no height, as an
+/// area with nothing in it. In a single-line font that's a letter: "I"
+/// and "-" are one stroke, there and back. Such a text is read again with
+/// a hairline stroke, which gives it a size. Only the tree has it: the
+/// document doesn't (see [`HAIRLINE`]), and [`import_text`] reads the
+/// fill alone.
+fn tree_of(doc: &roxmltree::Document, opt: &usvg::Options) -> Result<usvg::Tree> {
+    let tree = usvg::Tree::from_xmltree(doc, opt).context("parsing SVG")?;
+    if !opt.fontdb.is_empty()
+        && let Some(xml) = with_flat_text_stroked(doc, &tree)
+        && let Ok(doc) = parse_xml(&xml)
+        && let Ok(again) = usvg::Tree::from_xmltree(&doc, opt)
+    {
+        return Ok(again);
+    }
+    Ok(tree)
+}
+
+/// The stroke [`with_flat_text_stroked`] gives a text (no one's own), and
+/// how usvg writes it: what saves a tree as SVG leaves it out.
+const HAIRLINE: &str = "stroke:#000;stroke-width:0.0123";
+pub(crate) const HAIRLINE_WRITTEN: &str = r##" stroke="#000000" stroke-width="0.0123""##;
+
+/// The SVG with a hairline stroke on each text that's missing from `tree`
+/// because it's one straight line. None where there's no such text.
+fn with_flat_text_stroked(doc: &roxmltree::Document, tree: &usvg::Tree) -> Option<String> {
+    fn texts<'a>(g: &'a usvg::Group, out: &mut std::collections::HashSet<&'a str>) {
+        for node in g.children() {
+            match node {
+                usvg::Node::Group(g) => texts(g, out),
+                usvg::Node::Text(t) => {
+                    out.insert(t.id());
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut elements = doc
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "text")
+        .peekable();
+    elements.peek()?;
+    let mut read = std::collections::HashSet::new();
+    texts(tree.root(), &mut read);
+    let source = doc.input_text();
+    let mut xml = String::new();
+    let mut done = 0;
+    for n in elements {
+        // (One with no id can't be told to be missing, but with a stroke
+        // of its own it has a size, and isn't.)
+        let there = match n.attribute("id") {
+            Some(id) => read.contains(id),
+            None => n.descendants().any(|n| {
+                n.attribute("stroke").is_some_and(|v| v != "none")
+                    || n.attribute("style").is_some_and(|v| v.contains("stroke:"))
+            }),
+        };
+        if there || !draws_flat(n) {
+            continue;
+        }
+        // (In the style, at its end: that wins over a `stroke` attribute.)
+        let style = n.attributes().find(|a| a.name() == "style" && a.namespace().is_none());
+        let (at, add) = match style {
+            Some(a) => (a.range_value().end, format!(";{HAIRLINE}")),
+            None => {
+                let start = n.range().start;
+                let name = source[start..].find(|c: char| c.is_whitespace() || c == '>' || c == '/')?;
+                (start + name, format!(r#" style="{HAIRLINE}""#))
+            }
+        };
+        xml.push_str(&source[done..at]);
+        xml.push_str(&add);
+        done = at;
+    }
+    if done == 0 {
+        return None;
+    }
+    xml.push_str(&source[done..]);
+    Some(xml)
+}
+
+/// Whether a `text` element has letters, and each of them is a straight
+/// line across or down in the font it names: no width, or no height.
+fn draws_flat(text: roxmltree::Node) -> bool {
+    let mut any = false;
+    let db = fontdb();
+    for (font, letters) in named_fonts_in(text) {
+        let query = usvg::fontdb::Query {
+            families: &[usvg::fontdb::Family::Name(&font)],
+            ..Default::default()
+        };
+        let flat = db.query(&query).and_then(|id| {
+            db.with_face_data(id, |data, idx| {
+                let face = ttf_parser::Face::parse(data, idx).ok()?;
+                let mut boxes = letters.chars().filter_map(|c| {
+                    face.glyph_bounding_box(face.glyph_index(c)?)
+                });
+                let first = boxes.next();
+                any |= first.is_some();
+                Some(first.into_iter().chain(boxes).all(|b| b.x_min == b.x_max || b.y_min == b.y_max))
+            })
+        });
+        if flat.flatten() != Some(true) {
+            return false;
+        }
+    }
+    any
 }
 
 /// How an SVG's text is read: with the fonts there are (if it may have
@@ -775,8 +889,13 @@ fn text_options(doc: Option<&roxmltree::Document>, may_have_text: bool) -> usvg:
 /// and the like) with the text it's named on: all that's inside the
 /// `text`, `tspan` or `textPath` naming it.
 pub fn named_fonts(doc: &roxmltree::Document) -> Vec<(String, String)> {
+    named_fonts_in(doc.root())
+}
+
+/// [`named_fonts`] of one element and what's inside it.
+fn named_fonts_in(node: roxmltree::Node) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
-    for n in doc.descendants().filter(|n| {
+    for n in node.descendants().filter(|n| {
         n.is_element() && matches!(n.tag_name().name(), "text" | "tspan" | "textPath")
     }) {
         let from_style = n.attribute("style").and_then(|st| {
@@ -872,7 +991,7 @@ pub fn load_with_tree_and<T>(
                 .any(|n| matches!(n.tag_name().name(), "text" | "image"));
             let opt = text_options(Some(doc), may_have_text);
             (
-                usvg::Tree::from_xmltree(doc, &opt).context("parsing SVG")?,
+                tree_of(doc, &opt)?,
                 layer_ids_in(doc),
                 Some(with_doc(doc)),
             )
@@ -1654,6 +1773,48 @@ mod added_fonts_tests {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="40mm" viewBox="0 0 80 40"><text id="{id}" x="4" y="28" font-family="{font}" font-size="21" fill="#000000">{text}</text></svg>"##
         );
         load(svg.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn a_word_of_one_straight_stroke_is_lettering_too() {
+        if std::env::var_os("ZIGZAG_FONT_DIR").is_some() {
+            return;
+        }
+        for font in ["Hershey Sans", "EMS Readability"] {
+            for text in ["I", "l", "-", "--"] {
+                let s = text_in(font, "fill", text);
+                assert_eq!(s.len(), 1, "{font} {text:?}");
+                assert!(s[0].is_single_line(), "{font} {text:?}");
+                let Geometry::Stroke { lines, .. } = &s[0].geometry else {
+                    panic!("lines")
+                };
+                assert_eq!(lines.len(), text.len(), "{font} {text:?}");
+            }
+        }
+        // The same stroke where it is in a longer word.
+        let tall = |text: &str| {
+            let b = shapes_bounds(&text_in("Hershey Sans", "fill", text));
+            (b.min.y, b.max.y)
+        };
+        assert_eq!(tall("I"), tall("II"));
+        // However the text says it has no stroke, and beside other text.
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="40mm" viewBox="0 0 80 40">
+            <text id="a" x="4" y="28" font-family="Hershey Sans" font-size="21" stroke="none" style="fill:#f00;stroke:none">I</text>
+            <text id="b" x="14" y="28" font-family="Hershey Sans" font-size="21">H</text>
+            <text id="c" x="34" y="28" font-family="Hershey Sans" font-size="21"
+              stroke="none"><tspan>-</tspan></text>
+            <text id="d" x="44" y="28" font-family="Hershey Sans" font-size="21"> </text>
+        </svg>"##;
+        let s = load(svg.as_bytes()).unwrap();
+        assert_eq!(s.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        assert_eq!(s[0].color, [255, 0, 0]);
+        // Text left out for another reason isn't read again.
+        let doc = parse_xml(svg).unwrap();
+        let hidden = svg.replace("<text ", r#"<text display="none" "#).replace(">I<", ">H<").replace(">-<", ">x<");
+        let hidden = parse_xml(&hidden).unwrap();
+        let opt = text_options(Some(&doc), true);
+        let tree = usvg::Tree::from_xmltree(&hidden, &opt).unwrap();
+        assert!(with_flat_text_stroked(&hidden, &tree).is_none());
     }
 
     /// A single-line font's letters are lines (each stroke drawn out and

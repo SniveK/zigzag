@@ -661,6 +661,11 @@ pub struct PlanOptions {
     pub letters: Vec<(usize, Vec<LetterMark>)>,
     /// Original VP3 threads by SVG element id.
     pub vp3_threads: HashMap<String, crate::formats::read::Vp3Thread>,
+    /// The VP3 thread of each color in use: the first object's in it. For
+    /// what has no thread of its own from the file (drawn, typed or
+    /// recolored, an outline, a satin's second color), or it would be
+    /// planned as another thread, with a stop between two that are alike.
+    pub vp3_by_color: HashMap<[u8; 3], crate::formats::read::Vp3Thread>,
     /// Sew each stretch of objects that follow one another in the same
     /// thread in a short travelling order rather than strictly as listed
     /// (see [`shorten_travel`]). What's sewn on top of what never changes.
@@ -676,8 +681,14 @@ type ThreadKey<'a> = ([u8; 3], Option<&'a crate::formats::read::Vp3Thread>);
 
 impl PlanOptions {
     fn thread(&self, shape: &Shape) -> ThreadKey<'_> {
-        let record = self.vp3_threads.get(&shape.id).filter(|t| t.color() == shape.color);
-        (shape.color, record)
+        self.thread_in(shape, shape.color)
+    }
+
+    /// The thread `shape` is sewn with where it's in `color` (a multicolor
+    /// satin has more than its own).
+    fn thread_in(&self, shape: &Shape, color: [u8; 3]) -> ThreadKey<'_> {
+        let own = self.vp3_threads.get(&shape.id).filter(|t| t.color() == color);
+        (color, own.or_else(|| self.vp3_by_color.get(&color)))
     }
 }
 
@@ -699,6 +710,7 @@ impl Default for PlanOptions {
             limits: crate::limits::Limits::default(),
             letters: Vec::new(),
             vp3_threads: HashMap::new(),
+            vp3_by_color: HashMap::new(),
             short_travel: true,
             group_colors: true,
         }
@@ -4265,6 +4277,7 @@ fn sew_order(shapes: &[Shape], opt: &PlanOptions, keys: &[u64], layered: &mut La
         .collect();
     let mut done = vec![false; n];
     let mut order = Vec::with_capacity(n);
+    let threads: Vec<_> = shapes.iter().map(|s| opt.thread(s)).collect();
     let mut color: Option<ThreadKey<'_>> = None;
     while order.len() < n {
         let pick = (0..n)
@@ -4272,7 +4285,7 @@ fn sew_order(shapes: &[Shape], opt: &PlanOptions, keys: &[u64], layered: &mut La
             .min_by(|&a, &b| {
                 let key = |j: usize| {
                     let c = bounds[j].center();
-                    let change = (color.is_some() && Some(opt.thread(&shapes[j])) != color) as u8;
+                    let change = (color.is_some() && Some(threads[j]) != color) as u8;
                     (change, (c.x - center_x).abs() + 0.5 * (bottom - c.y))
                 };
                 let (ka, kb) = (key(a), key(b));
@@ -4280,7 +4293,7 @@ fn sew_order(shapes: &[Shape], opt: &PlanOptions, keys: &[u64], layered: &mut La
             })
             .expect("dependencies only point backwards, so something is always available");
         done[pick] = true;
-        color = Some(opt.thread(&shapes[pick]));
+        color = Some(threads[pick]);
         order.push(pick);
     }
     order
@@ -5486,8 +5499,9 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
         // Two separately placed files have no shared import-time stop.
         // Split before routing so no travel stitch joins distinct threads.
         let changed_thread = !opt.vp3_threads.is_empty()
-            && design.block_shapes.last().and_then(|v| v.first()).is_some_and(|&prev| {
-                opt.thread(&shapes[prev]).1 != opt.thread(shape).1
+            && design.blocks.last().zip(design.block_shapes.last()).is_some_and(|(b, v)| {
+                // (The thread in the needle: a multicolor satin's last.)
+                v.last().is_some_and(|&prev| opt.thread_in(&shapes[prev], b.color) != opt.thread(shape))
             });
         if design.blocks.last().is_none_or(|b| b.color != shape.color)
             || changed_thread
@@ -7253,10 +7267,9 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
     // Recolouring or mixing different threads in a block makes the
     // original record ambiguous. Fall back to a plain thread then.
     if !opt.vp3_threads.is_empty() {
-        let thread = |i: &usize| opt.thread(&shapes[*i]).1;
         for (bi, indices) in design.block_shapes.iter().enumerate() {
+            let thread = |i: &usize| opt.thread_in(&shapes[*i], design.blocks[bi].color).1;
             if let Some(t) = indices.first().and_then(thread)
-                && t.color() == design.blocks[bi].color
                 && indices.iter().all(|i| thread(i) == Some(t))
             {
                 design.vp3_threads.insert(bi, t.clone());
@@ -9511,7 +9524,7 @@ fn fewest_changes(
         if p.kind == Some(Kind::Tartan) {
             None
         } else if let Some(colors) = p.colors.as_ref().filter(|c| c.len() >= 2) {
-            colors.last().map(|&c| (c, None))
+            colors.last().map(|&c| opt.thread_in(at(k), c))
         } else {
             Some(thread(k))
         }

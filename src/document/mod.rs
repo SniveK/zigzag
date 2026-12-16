@@ -1085,6 +1085,7 @@ impl Document {
             preserve_text: true,
             ..Default::default()
         });
+        let normalized = normalized.replace(svg::HAIRLINE_WRITTEN, "");
         // usvg drops private attributes. Carry the original threads by
         // path id before prepare_ids disambiguates a second placement.
         use crate::formats::read::{THREAD_ATTR, VP3_ATTR};
@@ -1686,6 +1687,7 @@ impl Document {
 
     /// Plan options for this document's settings.
     pub fn plan_options(&self) -> crate::design::PlanOptions {
+        let (vp3_threads, vp3_by_color) = self.vp3_threads();
         crate::design::PlanOptions {
             fabric: self.settings.fabric(),
             remove_overlaps: self.settings.remove_overlaps,
@@ -1709,46 +1711,32 @@ impl Document {
             // allowed isn't dropped for a rounding error in its length.)
             min_stitch: self.settings.min_stitch_mm * 10.0 - 1e-6,
             letters: self.letter_marks(),
-            vp3_threads: self.vp3_threads(),
+            vp3_threads,
+            vp3_by_color,
             ..Default::default()
         }
     }
 
-    /// The VP3 thread each object sews with, by element id. An object with
-    /// no record of its own (drawn, typed or recoloured into a file's
-    /// thread) takes its color's record when the file has just one for
-    /// that color, so it isn't planned as a different thread with a color
-    /// change between two identical threads.
-    pub(crate) fn vp3_threads(&self) -> HashMap<String, crate::formats::read::Vp3Thread> {
-        let mut own: HashMap<String, crate::formats::read::Vp3Thread> = self
-            .originals
-            .iter()
-            .filter_map(|(id, t)| t.vp3.as_ref().map(|v| (id.clone(), v.clone())))
-            .collect();
-        if own.is_empty() {
-            return own;
+    /// The VP3 threads of the objects there are: each object's own, by
+    /// element id, and each color's (see
+    /// [`crate::design::PlanOptions::vp3_by_color`]).
+    fn vp3_threads(&self) -> (HashMap<String, crate::formats::read::Vp3Thread>, HashMap<[u8; 3], crate::formats::read::Vp3Thread>) {
+        let mut own = HashMap::new();
+        let mut by_color = HashMap::new();
+        if self.originals.is_empty() {
+            return (own, by_color);
         }
-        // None: the color has records that differ, so it stays ambiguous.
-        let mut by_color: HashMap<[u8; 3], Option<&crate::formats::read::Vp3Thread>> =
-            HashMap::new();
-        for t in own.values() {
-            by_color
-                .entry(t.color())
-                .and_modify(|seen| {
-                    if seen.is_some_and(|s| s != t) {
-                        *seen = None;
-                    }
-                })
-                .or_insert(Some(t));
+        for s in &self.shapes {
+            let Some(t) = self.originals.get(&s.id).and_then(|t| t.vp3.as_ref()) else {
+                continue;
+            };
+            let sewn = !s.params.hidden() && s.params.kind != Some(Kind::Skip);
+            if sewn && t.color() == s.color {
+                by_color.entry(s.color).or_insert_with(|| t.clone());
+            }
+            own.entry(s.id.clone()).or_insert_with(|| t.clone());
         }
-        let extra: Vec<(String, crate::formats::read::Vp3Thread)> = self
-            .shapes
-            .iter()
-            .filter(|s| !own.get(&s.id).is_some_and(|t| t.color() == s.color))
-            .filter_map(|s| Some((s.id.clone(), by_color.get(&s.color).copied().flatten()?.clone())))
-            .collect();
-        own.extend(extra);
-        own
+        (own, by_color)
     }
 
     /// Multiline texts and texts with explicit letter links, with

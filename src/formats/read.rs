@@ -1680,6 +1680,60 @@ mod tests {
         assert_vp3_records(&d, &[t]);
     }
 
+    /// Whatever is sewn in a file's color, it's the file's thread: there
+    /// are as many blocks as in the same design without the records.
+    #[test]
+    fn vp3_records_add_no_stops_between_threads_that_are_alike() {
+        use crate::document::{Document, Placement};
+        let run = |y: f64| Run {
+            trim_before: false,
+            pts: (0..20).map(|i| P::new(i as f64 * 10., y)).collect(),
+        };
+        let record = |c: [u8; 3]| Vp3Thread::new(&[1, 0, c[0], c[1], c[2], 0, 0, 0, 7, 30]).unwrap();
+        let mut d = sample();
+        for (i, y) in [0., 100.].into_iter().enumerate() {
+            d.blocks[i].runs = vec![run(y)];
+            d.vp3_threads.insert(i, record(d.blocks[i].color));
+        }
+        let file = read_stitch_file(&more::write_vp3(&d).unwrap(), "vp3").unwrap();
+        for extra in [
+            // An object whose outline is another thread than its fill.
+            r##"<rect id="both" x="0" y="20" width="9" height="9" fill="#ed171f" stroke="#0a55a3" stroke-width="1"/>"##,
+            // A multicolor satin, then one in the color it ends on.
+            r##"<path id="two_satin" d="M0,20 L20,20" fill="none" stroke="#ed171f" stroke-width="4" data-zigzag="colors=ED171F+0A55A3"/>
+                <path id="one_satin" d="M0,30 L20,30" fill="none" stroke="#0a55a3" stroke-width="4"/>"##,
+        ] {
+            let svg = import_svg(&file, "vp3", None).replacen("</svg>", &format!("{extra}</svg>"), 1);
+            for group in [true, false] {
+                let [with, without] = [svg.clone(), svg.replace(VP3_ATTR, "data-other")].map(|svg| {
+                    let mut d = Document::from_svg(&svg, "t", None).unwrap();
+                    d.settings.group_colors = group;
+                    d.plan()
+                });
+                assert_eq!(with.blocks.len(), without.blocks.len(), "{group} {extra}");
+                for (i, b) in with.blocks.iter().enumerate() {
+                    let t = with.vp3_threads.get(&i).map(|t| t.color());
+                    assert_eq!(t, Some(b.color), "{group} {i} {extra}");
+                }
+            }
+        }
+
+        // Two files, each with its own red: what's drawn in red is sewn
+        // with the first's. What was removed has no say, live or reopened.
+        let (_, first) = single_vp3(30);
+        let (_, second) = single_vp3(31);
+        let file = read_stitch_file(&first, "vp3").unwrap();
+        let drawn = r##"<path id="drawn" d="M0,30 L20,30" fill="none" stroke="#ed171f"/></svg>"##;
+        let svg = import_svg(&file, "vp3", None).replacen("</svg>", drawn, 1);
+        let mut d = Document::from_svg(&svg, "t", None).unwrap();
+        let ids = d.place_stitch_file(&second, "vp3", "b", Placement::default()).unwrap();
+        assert_eq!(d.plan().blocks.len(), 2);
+        d.delete_many(&ids).unwrap();
+        assert_eq!(d.plan().blocks.len(), 1);
+        let reopened = Document::from_svg(&d.to_svg().unwrap(), "t", None).unwrap();
+        assert_eq!(reopened.plan().vp3_threads, d.plan().vp3_threads);
+    }
+
     #[test]
     fn vp3_files_with_identical_records_group_like_any_other_file() {
         let record = |b: u8| Vp3Thread::new(&[2, 1, 237, 23, 31, 2, 0, 90, b, 85, 163, 3, 1, 42, 7, 30]).unwrap();

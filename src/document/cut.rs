@@ -289,9 +289,8 @@ impl Document {
                 if k + 1 < n {
                     params = first_piece(&params);
                 }
-                if column {
-                    params.rails = Some((1, 2));
-                }
+                // (A column's that became a run mean nothing on its pieces.)
+                params.rails = column.then_some((1, 2));
                 Made {
                     path,
                     beside: i,
@@ -1215,6 +1214,7 @@ mod tests {
         let (mut d, i) = column();
         let out = d.knife(&[i], &[P::new(0., -20.), P::new(0., 60.)]).unwrap();
         assert!(out.len() >= 2, "{out:?}");
+        assert!(out.iter().all(|&j| d.shapes[j].params.rails.is_none()));
         let (mut d, i) = column();
         let r = d.erase_paths(&[i], &|p| p.x.abs() < 10., 1.).unwrap();
         assert!(!r.objects.is_empty());

@@ -34,9 +34,12 @@ impl Thumbnail {
 pub fn render(doc: &Document, spec: &TextSpec) -> Option<Thumbnail> {
     let bounds = svg::shapes_bounds(&doc.shapes);
     let (w, h) = (bounds.width(), bounds.height());
-    if !(w > 0.0 && h > 0.0) {
+    if doc.shapes.is_empty() || !(w >= 0.0 && h >= 0.0) {
         return None;
     }
+    // A single-line font's "I" or "-" is one straight stroke: no width, or
+    // no height, yet drawn (the stroke has a width of its own).
+    let (w, h) = (w.max(1.0), h.max(1.0));
     // Two device pixels per point, with hard limits for long words.
     let scale = (80.0 / (spec.size_mm * 10.0)).min(736.0 / w).min(112.0 / h);
     let mut pixels = sk::Pixmap::new((w * scale).ceil() as u32 + 8, (h * scale).ceil() as u32 + 8)?;
@@ -163,4 +166,53 @@ fn shade(pixels: &sk::Pixmap, color: [u8; 3], kind: Kind, scale: f32) -> Vec<u8>
         rgba[4 * pos + 3] = p.alpha();
     }
     rgba
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_word_of_one_straight_stroke_is_drawn_and_sewn() {
+        if std::env::var_os("ZIGZAG_FONT_DIR").is_some() {
+            return;
+        }
+        for font in ["Hershey Sans", "EMS Readability"] {
+            for text in ["I", "l", "-"] {
+                for kind in [Kind::Run, Kind::Satin] {
+                    let spec = TextSpec {
+                        text: text.into(),
+                        font: font.into(),
+                        bold: false,
+                        kind,
+                        ..TextSpec::default()
+                    };
+                    let mut doc = Document::empty();
+                    let i = doc.add_lettering(&spec, (0.0, 0.0)).unwrap();
+                    let c = svg::shapes_bounds(&doc.shapes).center();
+                    assert!(c.x.abs() < 1.0 && c.y.abs() < 1.0, "{font} {text:?} {c:?}");
+                    let t = render(&doc, &spec).expect("drawn");
+                    assert!(t.threaded().chunks_exact(4).any(|p| p[3] > 0));
+                    assert!(doc.plan().stitch_count() > 1, "{font} {text:?} {kind:?}");
+                    // Retyped, moved, saved and opened again.
+                    doc.set_lettering(i, &TextSpec { text: "-".into(), ..spec.clone() }).unwrap();
+                    let saved = doc.to_svg().unwrap();
+                    assert!(!saved.contains("stroke-width:0.0123"), "{saved}");
+                    assert_eq!(Document::from_svg(&saved, "t", None).unwrap().shapes.len(), 1);
+                }
+            }
+        }
+        assert!(render(&Document::empty(), &TextSpec::default()).is_none());
+        // Artwork added with such a word keeps its own look, id or none.
+        for (attrs, kept) in [(r#"id="w""#, None), ("", None), (r##"stroke="#ff0000" stroke-width="2""##, Some("#ff0000"))] {
+            let art = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="40mm" viewBox="0 0 80 40"><text {attrs} x="4" y="28" font-family="Hershey Sans" font-size="21" fill="#0000ff">I</text></svg>"##
+            );
+            let mut doc = Document::empty();
+            assert_eq!(doc.add_svg(&art, Default::default()).unwrap().len(), 1, "{attrs}");
+            let saved = doc.to_svg().unwrap();
+            assert_eq!(saved.contains("stroke="), kept.is_some(), "{saved}");
+            assert!(kept.is_none_or(|c| saved.contains(c)), "{saved}");
+        }
+    }
 }

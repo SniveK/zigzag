@@ -8,7 +8,7 @@ use std::sync::Arc;
 use crate::editor::Editor;
 use crate::editor::cursor::Glyph;
 use crate::editor::icon::Icon;
-use crate::editor::overlay::Overlay;
+use crate::editor::overlay::{Overlay, loop_line};
 use crate::editor::workspace::Workspace;
 use crate::i18n::tr;
 use crate::{tr, trn};
@@ -843,7 +843,7 @@ impl Workspace {
                 overlay.line_segment(seg, Stroke::new(1.0, color));
             }
             for r in rings {
-                overlay.add(Shape::closed_line(r, Stroke::new(1.5, color)));
+                overlay.add(loop_line(r, Stroke::new(1.5, color)));
             }
         }
         if b.samples.len() > 1 {

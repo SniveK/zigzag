@@ -19,6 +19,11 @@
   750E** with single-position hoops and PES export. Headless planning
   uses the selected machine's hoop and limits. Studio and agent previews
   share a thread width setting that leaves the stitches unchanged.
+- Lettering in a single-line font can be one straight stroke: "I", "l"
+  or "-" on its own is drawn and sewn like any other word.
+- The **Shapes** view no longer draws long spikes out of the hair-thin
+  tips a traced image can have.
+- The Skitch and Send windows' menu has the same ≡ button as the panels.
 - Windows file dialogs open over Studio. Move between open menus by
   moving the pointer over their titles.
 - **File › Print** offers **Worksheet…** (⌘P) and **Template…**. Save

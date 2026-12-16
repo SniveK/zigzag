@@ -678,7 +678,7 @@ impl Studio {
         } else {
             tr("More")
         };
-        let more = icon_button(ui, Icon::More, menu, false, size);
+        let more = icon_button(ui, Icon::Menu, menu, false, size);
         if crate::theme::icon_control(ui, Icon::Minus, tr("Minimize"), false, size)
             .on_hover_text(tr("Minimize: it carries on, and the status bar shows how it's doing"))
             .clicked()

@@ -1748,6 +1748,20 @@ impl Studio {
         ui.scope(|ui| {
             ui.visuals_mut().button_frame = false;
             ui.spacing_mut().item_spacing.x = 12.0;
+            // Without a MenuBar egui doesn't roll over from one open menu to
+            // the next, so the bar remembers which of its titles had its menu
+            // open (and forgets it once that menu has closed, so hovering
+            // opens nothing until the next click).
+            let open_title = ui.scope_id().with("menu-bar-open-title");
+            let was_open = ui
+                .data(|d| d.get_temp::<Option<egui::Id>>(open_title))
+                .flatten()
+                .filter(|id| egui::Popup::is_id_open(&ctx, *id));
+            // A lesson's pointer really moves, and on its way from the open
+            // title into its menu it clips the next title, which would swap
+            // the menu from under it: the teacher's menus don't roll over.
+            let rolls_over = !self.teach.acting();
+            let mut now_open = None;
             for (title, entries) in self.menus() {
                 // A menu hangs from its title, so it has the window below
                 // that to open in: more rows than fit there scroll. The
@@ -1761,6 +1775,10 @@ impl Studio {
                     .data(|d| d.get_temp::<f32>(hangs_from))
                     .unwrap_or_else(|| ui.max_rect().bottom());
                 let max_h = menu_max_height(ui, top);
+                // Frameless buttons have no hover look, so it's painted here,
+                // behind the label (the slot is filled once the response is
+                // known).
+                let backdrop = ui.painter().add(egui::Shape::Noop);
                 let title_resp = ui
                     .menu_button(tr(title), |ui| {
                         menu_scrolled(ui, max_h, |ui| self.menu_entries(ui, &ctx, &entries));
@@ -1770,7 +1788,33 @@ impl Studio {
                 if self.capture.as_ref().and_then(|c| c.menu.as_deref()) == Some(title) {
                     egui::Popup::open_id(&ctx, egui::Popup::menu(&title_resp).get_id());
                 }
+
+                let popup_id = egui::Popup::default_response_id(&title_resp);
+                if title_resp.hovered()
+                    && !title_resp.clicked()
+                    && rolls_over
+                    && was_open.is_some_and(|open| open != popup_id)
+                {
+                    egui::Popup::open_id(&ctx, popup_id);
+                }
+                if egui::Popup::is_id_open(&ctx, popup_id) {
+                    now_open = Some(popup_id);
+                }
+                if title_resp.hovered() || now_open == Some(popup_id) {
+                    // The palette's tint, as on the menu rows: the theme's hovered
+                    // fill is all but the bar's own colour in the light theme.
+                    let corner_radius = ui.visuals().widgets.hovered.corner_radius;
+                    ui.painter().set(
+                        backdrop,
+                        egui::Shape::rect_filled(
+                            title_resp.rect.expand2(egui::vec2(MENU_TITLE_PAD, 0.0)),
+                            corner_radius,
+                            crate::theme::pal_ui(ui).pressed,
+                        ),
+                    );
+                }
             }
+            ui.data_mut(|d| d.insert_temp(open_title, now_open));
         });
     }
 
@@ -1787,6 +1831,12 @@ impl Studio {
         ms: &MenuState,
     ) {
         ui.set_min_width(220.0);
+        // The theme's hovered fill is for buttons on the dock and is all but
+        // the menu's own fill in the light theme, so a row showed nothing.
+        let hover = crate::theme::pal_ui(ui).pressed;
+        let widgets = &mut ui.visuals_mut().widgets;
+        widgets.hovered.weak_bg_fill = hover;
+        widgets.open.weak_bg_fill = hover;
         // A column for check marks, only in a menu that has something to
         // check, and the same width on every row of it (submenus too), so
         // the labels line up. Not spaces: their width is the font's, and
@@ -1920,6 +1970,9 @@ impl Studio {
 
 /// The width of the check-mark column in an in-window menu.
 const MENU_CHECK: f32 = 12.0;
+
+/// Horizontal padding of a menu title's highlight: the titles sit 12 px apart, so 5 px a side leaves 2 px between neighbours.
+const MENU_TITLE_PAD: f32 = 5.0;
 
 /// The least of a menu's rows shown, however short the window: two rows.
 const MENU_MIN_HEIGHT: f32 = 40.0;
@@ -2225,5 +2278,167 @@ mod tests {
         assert!(before[1].bottom() < 1000.0, "the last row ends at {}", before[1].bottom());
         // Nothing to scroll: the wheel leaves it where it is.
         assert_eq!(before, after);
+    }
+
+    /// A bar in a plain row, and for each menu a row that is only showing
+    /// while that menu is open: its first submenu or command with no
+    /// shortcut (whose label is the whole of its text).
+    fn menu_bar_harness() -> (egui_kittest::Harness<'static, crate::app::Studio>, Vec<&'static str>) {
+        let h = egui_kittest::Harness::builder()
+            .with_size(egui::Vec2::new(600.0, 600.0))
+            .build_ui_state(
+                |ui, s: &mut crate::app::Studio| {
+                    ui.horizontal(|ui| s.menu_bar(ui));
+                },
+                crate::app::Studio::with_file(None, None),
+            );
+        let firsts = h
+            .state()
+            .menus()
+            .iter()
+            .map(|(_, entries)| {
+                entries
+                    .iter()
+                    .find_map(|e| match e {
+                        Sub(label, _) | Item(_, label, None) => Some(*label),
+                        _ => None,
+                    })
+                    .expect("a menu with a row that has no shortcut beside it")
+            })
+            .collect();
+        (h, firsts)
+    }
+
+    fn is_showing(h: &egui_kittest::Harness<'_, crate::app::Studio>, label: &str) -> bool {
+        use egui_kittest::kittest::Queryable;
+        h.query_by_label(label).is_some()
+    }
+
+    fn title_center(h: &egui_kittest::Harness<'_, crate::app::Studio>, title: &str) -> egui::Pos2 {
+        use egui_kittest::kittest::Queryable;
+        let r = h.get_by_label(title).rect();
+        egui::pos2((r.left() + r.right()) as f32 / 2.0, (r.top() + r.bottom()) as f32 / 2.0)
+    }
+
+    #[test]
+    fn hovering_a_title_with_no_menu_open_opens_nothing() {
+        let (mut h, firsts) = menu_bar_harness();
+        h.hover_at(title_center(&h, "Edit"));
+        h.run_steps(6);
+        assert!(!is_showing(&h, firsts[0]), "File opened");
+        assert!(!is_showing(&h, firsts[1]), "Edit opened");
+    }
+
+    #[test]
+    fn hovering_another_title_after_a_click_rolls_the_menu_over() {
+        use egui_kittest::kittest::Queryable;
+        let (mut h, firsts) = menu_bar_harness();
+        h.get_by_label("File").click();
+        h.run_steps(6);
+        assert!(is_showing(&h, firsts[0]));
+        h.hover_at(title_center(&h, "Edit"));
+        h.run_steps(3);
+        assert!(!is_showing(&h, firsts[0]), "File's menu is still open");
+        assert!(is_showing(&h, firsts[1]), "Edit's menu didn't open");
+    }
+
+    #[test]
+    fn hovering_titles_opens_nothing_once_the_menu_is_closed() {
+        use egui_kittest::kittest::Queryable;
+        let (mut h, firsts) = menu_bar_harness();
+        h.get_by_label("File").click();
+        h.run_steps(6);
+        assert!(is_showing(&h, firsts[0]));
+        h.key_press(egui::Key::Escape);
+        h.run_steps(6);
+        assert!(!is_showing(&h, firsts[0]), "Escape left File open");
+        h.hover_at(title_center(&h, "Edit"));
+        h.run_steps(30);
+        assert!(!is_showing(&h, firsts[0]));
+        assert!(!is_showing(&h, firsts[1]), "Edit opened without a click");
+    }
+
+    fn filled_rects(shape: &egui::Shape, out: &mut Vec<(egui::Rect, egui::Color32)>) {
+        match shape {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| filled_rects(s, out)),
+            egui::Shape::Rect(r) => out.push((r.rect, r.fill)),
+            _ => {}
+        }
+    }
+
+    fn fill_behind(h: &egui_kittest::Harness<'_, crate::app::Studio>, row: egui::Rect) -> Vec<egui::Color32> {
+        let mut rects = Vec::new();
+        for clipped in &h.output().shapes {
+            filled_rects(&clipped.shape, &mut rects);
+        }
+        rects
+            .into_iter()
+            .filter(|(r, fill)| row.contains_rect(r.shrink(1.0)) && r.width() > row.width() * 0.5 && *fill != egui::Color32::TRANSPARENT)
+            .map(|(_, fill)| fill)
+            .collect()
+    }
+
+    fn title_fill(h: &egui_kittest::Harness<'_, crate::app::Studio>, title: egui::Rect) -> Option<egui::Rect> {
+        let pressed = crate::theme::pal(&h.ctx).pressed;
+        let mut rects = Vec::new();
+        for clipped in &h.output().shapes {
+            filled_rects(&clipped.shape, &mut rects);
+        }
+        rects
+            .into_iter()
+            .find(|(r, fill)| *fill == pressed && r.contains_rect(title) && r.width() < title.width() + 4.0 * MENU_TITLE_PAD)
+            .map(|(r, _)| r)
+    }
+
+    #[test]
+    fn a_hovered_menu_row_is_highlighted_in_both_themes() {
+        use egui_kittest::kittest::Queryable;
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            let (mut h, firsts) = menu_bar_harness();
+            crate::theme::install_look(&h.ctx);
+            h.ctx.set_theme(theme);
+            h.get_by_label("File").click();
+            h.run_steps(6);
+            let row = h.get_by_label(firsts[0]).rect();
+            h.hover_at(row.center());
+            h.run_steps(3);
+            assert!(
+                fill_behind(&h, row).contains(&crate::theme::pal(&h.ctx).pressed),
+                "{theme:?}: no hovered fill behind the row at {row:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_hovered_or_open_menu_title_is_highlighted_in_both_themes() {
+        use egui_kittest::kittest::Queryable;
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            let (mut h, firsts) = menu_bar_harness();
+            crate::theme::install_look(&h.ctx);
+            h.ctx.set_theme(theme);
+            h.run_steps(3);
+            let edit = h.get_by_label("Edit").rect();
+            h.hover_at(edit.center());
+            h.run_steps(3);
+            let fill = title_fill(&h, edit)
+                .unwrap_or_else(|| panic!("{theme:?}: no fill behind the hovered Edit title at {edit:?}"));
+            assert!(
+                (fill.left() - (edit.left() - MENU_TITLE_PAD)).abs() < 0.5
+                    && (fill.right() - (edit.right() + MENU_TITLE_PAD)).abs() < 0.5,
+                "{theme:?}: Edit fill {fill:?} is not padded by {MENU_TITLE_PAD} either side of {edit:?}"
+            );
+            assert!((fill.height() - edit.height()).abs() < 0.5, "{theme:?}: fill height changed");
+
+            h.get_by_label("File").click();
+            h.run_steps(6);
+            let file = h.get_by_label("File").rect();
+            let row = h.get_by_label(firsts[0]).rect();
+            h.hover_at(row.center());
+            h.run_steps(3);
+            assert!(
+                title_fill(&h, file).is_some(),
+                "{theme:?}: the open File title lost its fill at {file:?}"
+            );
+        }
     }
 }

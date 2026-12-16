@@ -8,11 +8,15 @@ Linux tarball and the web package to the same release — one release page
 and one source tag for all platforms.
 Build products stay in the ignored `dist/` directory, outside Git history.
 
-For 0.1.25, rebuild the zigzag-server export module with the updated
-`formats::plan` reader before distributing Studio. Test a multishade VP3
-by comparing a cloud download with a local export. Older servers can still
-receive the geometry on retry, but only the editable SVG keeps the thread
-records on those servers.
+The 0.1.25 cloud exporter was built from ZigZag `3b739254be` and deployed
+to dev and production on 16 December 2026. The first and repeated dev
+downloads of a two-thread multishade VP3 matched Studio byte for byte.
+
+When the stitch plan format or machine writers change, update the pin
+in zigzag-server, rebuild the WebAssembly module and test a multishade
+VP3 download against a local export on dev before deploying to production.
+Older servers can accept the geometry on retry, but only the editable SVG
+keeps the thread records on those servers.
 
 ## Mac
 
@@ -42,7 +46,8 @@ your Mac's keychain.
    If any lockfile changes, regenerate `THIRD-PARTY-NOTICES.md` with
    `packaging/licenses/generate.sh`.
 2. Add `packaging/releases/<version>.md` with the release notes and update
-   `CHANGELOG.md`.
+   `CHANGELOG.md`. Refresh the version in `docs/glossary.json` with
+   `UPDATE_GLOSSARY=1 cargo test --locked --features gui glossary_json_is_up_to_date`.
 3. Test the app, commit all changes, and push `main` to GitHub.
 4. Run:
 

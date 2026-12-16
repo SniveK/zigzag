@@ -760,7 +760,11 @@ impl Explorer {
             .iter()
             .find(|(k, _)| *k == key)
             .and_then(|(_, d)| d.as_ref());
-        let warning = row.font.bx.then(|| crate::lettering::bx_size_warning(&self.spec(i))).flatten();
+        let warning = row
+            .font
+            .bx
+            .then(|| crate::lettering::bx_size_warning(&self.spec(i)))
+            .flatten();
         let zoom = &mut self.zoom[slot];
         let frame = rect
             .shrink2(vec2(14., 0.))
@@ -887,8 +891,11 @@ impl Explorer {
             theme::number(&mut bar, field).on_hover_text(tr("Letter height"));
         }
         if let Some(warning) = warning {
-            let label = egui::Label::new(egui::RichText::new(&warning).size(11.).color(ink)).truncate();
-            let area = rect.shrink2(vec2(14., 8.)).with_min_y(rect.bottom() - 36.)
+            let label =
+                egui::Label::new(egui::RichText::new(&warning).size(11.).color(ink)).truncate();
+            let area = rect
+                .shrink2(vec2(14., 8.))
+                .with_min_y(rect.bottom() - 36.)
                 .with_max_x(rect.right() - 106.);
             if area.width() > 0. {
                 ui.put(area, label).on_hover_text(warning);
@@ -1296,8 +1303,11 @@ mod tests {
         use zigzag::formats::bx;
         let name = "ZigZag test BX 20mm";
         bx::insert_font(bx::BxFont {
-            name: name.into(), copyright: None, usage: None,
-            glyphs: Default::default(), cap: 20. / bx::UNIT_MM,
+            name: name.into(),
+            copyright: None,
+            usage: None,
+            glyphs: Default::default(),
+            cap: 20. / bx::UNIT_MM,
         });
         let mut s = Studio::with_file(None, None);
         s.lettering.new = Some(lettering());
@@ -1308,7 +1318,8 @@ mod tests {
         assert_eq!(e.rows[i].height, 20.);
         e.rows[i].height = 12.;
         assert_eq!(e.sample(i).spec.size_mm, 12.);
-        let mut h = Harness::builder().with_size(vec2(1100., 760.))
+        let mut h = Harness::builder()
+            .with_size(vec2(1100., 760.))
             .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
         h.run_steps(12);
         h.get_by_label("Use Font").click();

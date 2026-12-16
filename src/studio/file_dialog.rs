@@ -26,8 +26,8 @@
 //! wherever Windows last put it, not over ZigZag; owned by our window it
 //! is modal to it, but Windows still puts it where it was last shown, or
 //! near its owner's top-left. So a window hook on the UI thread (see
-//! `centre`) moves it, as it first becomes active, to the centre of
-//! ZigZag's window, kept inside that monitor's work area. The window is only at
+//! `centre`) waits for the first visible position change, then centres it
+//! on ZigZag's window within that monitor's work area. The window is only at
 //! hand once a frame is running, so the dialog is shown from the next frame
 //! (as on Linux) and answered there.
 

@@ -2,9 +2,9 @@
 //!
 //! `IFileDialog` ignores its owner when placing itself: it opens where it was
 //! last shown, or near the owner's top-left. `rfd` has no way to place it, so
-//! a window hook on this thread moves the dialog as it first becomes active.
-//! The dialog has its final size by then (it restores its remembered size
-//! before it is shown), so one move centres it.
+//! a hook on this thread waits for the first visible position change.
+//! Activation can come before Windows restores the remembered size, so
+//! centring on activation can leave the resized dialog off centre.
 
 /// A rectangle in screen pixels, `right` and `bottom` being exclusive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,9 +52,9 @@ mod hook {
     };
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GW_OWNER, GetClassNameW, GetWindow, GetWindowRect, HCBT_ACTIVATE, HHOOK,
-        SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SetWindowsHookExW,
-        UnhookWindowsHookEx, WH_CBT,
+        CWPSTRUCT, CallNextHookEx, GW_OWNER, GetClassNameW, GetWindow, GetWindowRect, HHOOK,
+        IsWindowVisible, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+        SetWindowsHookExW, UnhookWindowsHookEx, WH_CALLWNDPROC, WM_WINDOWPOSCHANGED,
     };
 
     thread_local! {
@@ -73,7 +73,7 @@ mod hook {
             // SAFETY: the hook is for this thread only, so `hook_proc` runs
             // on it and nowhere else, and `Centring` removes it on drop.
             let hook = unsafe {
-                SetWindowsHookExW(WH_CBT, Some(hook_proc), null_mut(), GetCurrentThreadId())
+                SetWindowsHookExW(WH_CALLWNDPROC, Some(hook_proc), null_mut(), GetCurrentThreadId())
             };
             if hook.is_null() {
                 return None;
@@ -101,11 +101,17 @@ mod hook {
     }
 
     unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-        if code == HCBT_ACTIVATE as i32 {
-            let dialog = wparam as HWND;
+        if code >= 0 {
+            // SAFETY: WH_CALLWNDPROC supplies a CWPSTRUCT for this callback.
+            let msg = unsafe { &*(lparam as *const CWPSTRUCT) };
+            let dialog = msg.hwnd;
             let owner = OWNER.get();
-            if is_ours(dialog, owner) {
-                // Once only: later activations are the user clicking about.
+            if msg.message == WM_WINDOWPOSCHANGED
+                && is_ours(dialog, owner)
+                // SAFETY: the message targets this live dialog on our thread.
+                && unsafe { IsWindowVisible(dialog) } != 0
+            {
+                // Remove before moving to avoid re-entry.
                 remove();
                 centre(dialog, owner);
             }
@@ -158,8 +164,8 @@ mod hook {
             return;
         };
         let (x, y) = centred(o, (d.right - d.left, d.bottom - d.top), work);
-        // SAFETY: `dialog` is the live window being activated; no size,
-        // order or activation is changed.
+        // SAFETY: `dialog` is the visible dialog receiving the message.
+        // Its size, order and activation stay unchanged.
         unsafe {
             SetWindowPos(dialog, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
         };

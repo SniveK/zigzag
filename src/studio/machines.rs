@@ -166,7 +166,7 @@ impl Studio {
         let p = self.send_profile()?;
         match p.based_on.as_deref().unwrap_or(&p.id) {
             "necchi-nch05ax" => Some(SendTarget::MyPatterns(p)),
-            "necchi-c2000" | "veritas-isabelle" if p.format == Some("pes") => {
+            "brother-innov-is-750e" | "necchi-c2000" | "veritas-isabelle" if p.format == Some("pes") => {
                 Some(SendTarget::PesToUsb)
             }
             "veritas-florence" if p.format == Some("pes") => Some(SendTarget::PesToApp),
@@ -751,6 +751,10 @@ mod tests {
         h.state_mut().choose_machine(Some("melco-summit"));
         h.run_steps(3);
         assert!(!h.state().sends_direct() && !offered(&h));
+        // The 750E reads PES from a stick, without a direct connection.
+        h.state_mut().choose_machine(Some("brother-innov-is-750e"));
+        assert!(matches!(h.state().send_target(), Some(SendTarget::PesToUsb)));
+        assert_eq!(h.state().usb_format(), None);
         // A Brother on its USB cable: Send to Machine.
         h.state_mut().choose_machine(Some("brother-4x4"));
         h.run_steps(3);
@@ -1080,18 +1084,12 @@ mod tests {
         assert!(after.y0 - before.y0 < 40.0, "{before:?} → {after:?}");
         h.get_by_label("Brother").click();
         h.run_steps(3);
-        // (Brands in order, Janome is down the list: scrolled to.)
-        h.get_by_label("Brother").hover();
-        h.event(egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Point,
-            delta: egui::vec2(0.0, -150.0),
-            phase: egui::TouchPhase::Move,
-            source: egui::MouseWheelSource::Unknown,
-            modifiers: egui::Modifiers::NONE,
-        });
-        h.run_steps(4);
+        h.get_by_label("Janome").scroll_to_me();
+        h.run_steps(20);
         h.get_by_label("Janome").click();
         h.run_steps(3);
+        h.get_by_label("Memory Craft 550E").scroll_to_me();
+        h.run_steps(20);
         h.get_by_label("Memory Craft 550E").click();
         h.run_steps(4);
         let second = h.state().settings_ui.machine.clone().unwrap();

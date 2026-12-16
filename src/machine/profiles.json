@@ -103,11 +103,10 @@
       "id": "brother-innov-is-750e",
       "brand": "Brother",
       "name": "Brother Innov-is 750E",
-      "hoops": ["130x180", "130x300", "100x100", "20x60"],
+      "hoops": ["130x180", "100x100", "20x60"],
       "default_hoop": "130x180",
       "format": "pes",
-      "link": "brother-usb",
-      "source": "Brother Hong Kong's Innov-is 750E page and retailer NV750E sheets: 180 × 130 mm field, the 18 × 13 cm frame (SA444) included, reads PES from a USB stick; no Wireless LAN listed. Brother's SA442–SA445 frames (2 × 6, 10 × 10, 18 × 13, 30 × 13 cm) sold for it, from retailer listings. Untested from ZigZag.",
+      "source": "Brother Hong Kong's Innov-is 750E page and NV750E frame listings: 130 × 180 mm maximum, SA442–SA444 frames, PES from a USB stick. The larger SA445 requires repositioning. Untested from ZigZag.",
       "tested": false
     },
     {

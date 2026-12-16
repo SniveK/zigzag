@@ -115,6 +115,10 @@ msgstr "Exporter des noms…"
 msgid "Print Worksheet…"
 msgstr "Imprimer la fiche…"
 
+#: src/studio/commands.rs
+msgid "Print Template…"
+msgstr "Imprimer le gabarit…"
+
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
 msgstr "Envoyer à la machine…"
@@ -1359,7 +1363,7 @@ msgstr "Lunes"
 msgid "Ribbons"
 msgstr "Rubans"
 
-#: src/studio/dock.rs src/studio/widgets.rs
+#: src/studio/dock.rs src/studio/template_ui.rs src/studio/widgets.rs
 msgid "Contour"
 msgstr "Contour"
 
@@ -1379,7 +1383,7 @@ msgstr "Manuel"
 msgid "Off"
 msgstr "Désactivé"
 
-#: src/studio/shapes.rs
+#: src/studio/shapes.rs src/studio/template_ui.rs
 msgid "Rectangle"
 msgstr "Rectangle"
 
@@ -3821,7 +3825,7 @@ msgstr "Compte"
 msgid "Screen name"
 msgstr "Pseudo"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/template_ui.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -5019,6 +5023,10 @@ msgstr "Afficher ou masquer les panneaux"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "Partager et exporter"
+
+#: src/studio/chrome.rs src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "Imprimer le gabarit"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -6298,7 +6306,7 @@ msgstr "Dent"
 msgid "Prong length"
 msgstr "Longueur des dents"
 
-#: src/studio/dock.rs
+#: src/studio/dock.rs src/studio/template_ui.rs
 msgid "Shape"
 msgstr "Forme"
 
@@ -10788,7 +10796,7 @@ msgstr "Impossible de créer les échantillons : {error}"
 msgid "select the object to test first"
 msgstr "sélectionnez d’abord l’objet à tester"
 
-#: src/studio/tabs.rs src/studio/wlan.rs
+#: src/studio/tabs.rs src/studio/template_ui.rs src/studio/wlan.rs
 msgid "Untitled"
 msgstr "Sans titre"
 
@@ -11328,6 +11336,66 @@ msgstr "{percent} % fait"
 #: src/studio/teach.rs
 msgid "You"
 msgstr "Vous"
+
+#: src/studio/template_ui.rs
+msgid "contour"
+msgstr "contour"
+
+#: src/studio/template_ui.rs
+msgid "rectangle"
+msgstr "rectangle"
+
+#: src/studio/template_ui.rs
+msgid "{title} · {width} × {height} mm · margin {margin} mm · {shape}"
+msgstr "{title} · {width} × {height} mm · marge {margin} mm · {shape}"
+
+#: src/studio/template_ui.rs
+msgid "Print at actual size (100%). Check the scale on the rulers."
+msgstr "Imprimer à taille réelle (100 %). Vérifier l'échelle sur les règles."
+
+#: src/studio/template_ui.rs
+msgid "Nothing to print: the design has no stitches."
+msgstr "Rien à imprimer : le dessin n’a aucun point."
+
+#: src/studio/template_ui.rs
+msgid "The margin must be between 0 and {max} mm."
+msgstr "La marge doit être comprise entre 0 et {max} mm."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper}: choose {other}."
+msgstr "Ne tient pas sur {paper} : choisissez {other}."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper}, even without a ruler."
+msgstr "Ne tient pas sur {paper}, même sans règle."
+
+#: src/studio/template_ui.rs
+msgid "Letter"
+msgstr "Letter"
+
+#: src/studio/template_ui.rs
+msgid "Margin"
+msgstr "Marge"
+
+#: src/studio/template_ui.rs
+msgid "Paper"
+msgstr "Papier"
+
+#: src/studio/template_ui.rs
+msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."
+msgstr "Imprimez à taille réelle (100 %), puis alignez la croix sur les repères centraux du cadre."
+
+#: src/studio/template_ui.rs
+msgid "Save PDF…"
+msgstr "Enregistrer le PDF…"
+
+#: src/studio/template_ui.rs
+msgid "Saved the template to {file}"
+msgstr "Gabarit enregistré dans {file}"
+
+#: src/studio/template_ui.rs
+msgid "Couldn't save the template: {error}"
+msgstr "Impossible d’enregistrer le gabarit : {error}"
 
 #: src/studio/theme.rs
 msgctxt "panel"

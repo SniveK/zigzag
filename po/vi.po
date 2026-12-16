@@ -115,6 +115,10 @@ msgstr "Xuất theo tên…"
 msgid "Print Worksheet…"
 msgstr "In phiếu thêu…"
 
+#: src/studio/commands.rs
+msgid "Print Template…"
+msgstr "In mẫu định vị…"
+
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
 msgstr "Gửi đến máy…"
@@ -1359,7 +1363,7 @@ msgstr "Mặt trăng"
 msgid "Ribbons"
 msgstr "Dải ruy băng"
 
-#: src/studio/dock.rs src/studio/widgets.rs
+#: src/studio/dock.rs src/studio/template_ui.rs src/studio/widgets.rs
 msgid "Contour"
 msgstr "Theo viền"
 
@@ -1379,7 +1383,7 @@ msgstr "Thủ công"
 msgid "Off"
 msgstr "Tắt"
 
-#: src/studio/shapes.rs
+#: src/studio/shapes.rs src/studio/template_ui.rs
 msgid "Rectangle"
 msgstr "Hình chữ nhật"
 
@@ -3772,7 +3776,7 @@ msgstr "Tài khoản"
 msgid "Screen name"
 msgstr "Tên hiển thị"
 
-#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
+#: src/studio/account.rs src/studio/agent.rs src/studio/distort.rs src/studio/layout.rs src/studio/lettering.rs src/studio/library.rs src/studio/path_tools.rs src/studio/patterns.rs src/studio/recolor_artwork.rs src/studio/rehearse/live.rs src/studio/rotate.rs src/studio/rulers.rs src/studio/shapes.rs src/studio/shortcuts.rs src/studio/simplify.rs src/studio/support.rs src/studio/swatches.rs src/studio/tabs.rs src/studio/teach.rs src/studio/template_ui.rs src/studio/thread_match.rs src/studio/trace_ui.rs src/studio/update.rs src/studio/wlan.rs src/studio/wlan/connect.rs src/studio/wlan/connect/files.rs src/studio/wlan/connect/firmware.rs src/studio/wlan/connect/setup.rs src/studio/wlan/queue.rs
 msgid "Cancel"
 msgstr "Hủy"
 
@@ -4953,6 +4957,10 @@ msgstr "Hiện hoặc ẩn bảng"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "Chia sẻ và xuất"
+
+#: src/studio/chrome.rs src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "In mẫu định vị"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -6218,7 +6226,7 @@ msgstr "Chân mũi"
 msgid "Prong length"
 msgstr "Chiều dài chân mũi"
 
-#: src/studio/dock.rs
+#: src/studio/dock.rs src/studio/template_ui.rs
 msgid "Shape"
 msgstr "Hình"
 
@@ -10661,7 +10669,7 @@ msgstr "Không tạo được mẫu thử: {error}"
 msgid "select the object to test first"
 msgstr "trước hết hãy chọn đối tượng cần thử"
 
-#: src/studio/tabs.rs src/studio/wlan.rs
+#: src/studio/tabs.rs src/studio/template_ui.rs src/studio/wlan.rs
 msgid "Untitled"
 msgstr "Chưa đặt tên"
 
@@ -11199,6 +11207,66 @@ msgstr "Đã làm {percent}%"
 #: src/studio/teach.rs
 msgid "You"
 msgstr "Bạn"
+
+#: src/studio/template_ui.rs
+msgid "contour"
+msgstr "contour"
+
+#: src/studio/template_ui.rs
+msgid "rectangle"
+msgstr "rectangle"
+
+#: src/studio/template_ui.rs
+msgid "{title} · {width} × {height} mm · margin {margin} mm · {shape}"
+msgstr "{title} · {width} × {height} mm · margin {margin} mm · {shape}"
+
+#: src/studio/template_ui.rs
+msgid "Print at actual size (100%). Check the scale on the rulers."
+msgstr "Print at actual size (100%). Check the scale on the rulers."
+
+#: src/studio/template_ui.rs
+msgid "Nothing to print: the design has no stitches."
+msgstr "Không có gì để in: thiết kế chưa có mũi thêu."
+
+#: src/studio/template_ui.rs
+msgid "The margin must be between 0 and {max} mm."
+msgstr "Lề phải từ 0 đến {max} mm."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper}: choose {other}."
+msgstr "Không vừa khổ {paper}: hãy chọn {other}."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper}, even without a ruler."
+msgstr "Không vừa khổ {paper}, kể cả khi bỏ thước."
+
+#: src/studio/template_ui.rs
+msgid "Letter"
+msgstr "Letter"
+
+#: src/studio/template_ui.rs
+msgid "Margin"
+msgstr "Lề"
+
+#: src/studio/template_ui.rs
+msgid "Paper"
+msgstr "Giấy"
+
+#: src/studio/template_ui.rs
+msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."
+msgstr "In đúng kích thước thật (100%), rồi căn dấu chữ thập với vạch tâm của khung thêu."
+
+#: src/studio/template_ui.rs
+msgid "Save PDF…"
+msgstr "Lưu PDF…"
+
+#: src/studio/template_ui.rs
+msgid "Saved the template to {file}"
+msgstr "Đã lưu mẫu vào {file}"
+
+#: src/studio/template_ui.rs
+msgid "Couldn't save the template: {error}"
+msgstr "Không lưu được mẫu: {error}"
 
 #: src/studio/theme.rs
 msgctxt "panel"

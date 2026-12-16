@@ -1,0 +1,192 @@
+//! A hand-written one-page PDF: lines, filled areas and Helvetica text,
+//! in millimetres from the top-left corner (y down).
+
+use crate::geom::{Polyline, P};
+use std::fmt::Write as _;
+
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+pub enum Mark {
+    /// Open or closed line. gray 0.0 = black, 1.0 = white.
+    Line { pts: Vec<P>, closed: bool, width_mm: f64, gray: f64, dash_mm: Option<f64> },
+    /// Filled area (even-odd rule).
+    Fill { rings: Vec<Polyline>, gray: f64 },
+    /// Horizontal Helvetica text; `at` is the baseline.
+    Text { at: P, size_pt: f64, align: Align, text: String },
+}
+
+/// One page; coordinates in mm from the top-left corner, y down.
+pub struct Sheet {
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub marks: Vec<Mark>,
+}
+
+const PT: f64 = 72.0 / 25.4;
+
+/// Approximate text width in mm (Helvetica's digits and capitals run a little
+/// over half its size per character).
+pub fn text_width_mm(text: &str, size_pt: f64) -> f64 {
+    text.chars().count() as f64 * 0.56 * size_pt / PT
+}
+
+/// A string literal in WinAnsi (Latin-1 range; anything else becomes `?`).
+fn literal(text: &str) -> String {
+    let mut s = String::from("(");
+    for c in text.chars() {
+        match c {
+            '(' | ')' | '\\' => {
+                s.push('\\');
+                s.push(c);
+            }
+            ' '..='~' => s.push(c),
+            '\u{a0}'..='\u{ff}' => {
+                let _ = write!(s, "\\{:03o}", c as u32);
+            }
+            _ => s.push('?'),
+        }
+    }
+    s + ")"
+}
+
+/// Where a text set at `at` with `align` starts on the left (mm).
+pub fn text_left_mm(at: P, size_pt: f64, align: &Align, text: &str) -> f64 {
+    let w = text_width_mm(text, size_pt);
+    match align {
+        Align::Left => at.x,
+        Align::Center => at.x - w / 2.0,
+        Align::Right => at.x - w,
+    }
+}
+
+pub fn write(sheet: &Sheet) -> Vec<u8> {
+    let h = sheet.height_mm;
+    let pt = |p: &P| format!("{:.2} {:.2}", p.x * PT, (h - p.y) * PT);
+    let path = |pts: &[P], closed: bool| {
+        let mut s = String::new();
+        for (i, p) in pts.iter().enumerate() {
+            let _ = writeln!(s, "{} {}", pt(p), if i == 0 { "m" } else { "l" });
+        }
+        if closed {
+            s.push_str("h\n");
+        }
+        s
+    };
+    let mut c = String::new();
+    for m in &sheet.marks {
+        match m {
+            Mark::Line { pts, closed, width_mm, gray, dash_mm } => {
+                let dash = dash_mm.map_or("[]".to_string(), |d| format!("[{:.2}]", d * PT));
+                let _ = writeln!(c, "{:.2} w {dash} 0 d {gray:.2} G", width_mm * PT);
+                c += &path(pts, *closed);
+                c.push_str("S\n");
+            }
+            Mark::Fill { rings, gray } => {
+                let _ = writeln!(c, "{gray:.2} g");
+                for r in rings {
+                    c += &path(r, true);
+                }
+                c.push_str("f*\n");
+            }
+            Mark::Text { at, size_pt, align, text } => {
+                let x = text_left_mm(*at, *size_pt, align, text);
+                let _ = writeln!(c, "0 g BT /F1 {size_pt:.2} Tf {} Td {} Tj ET", pt(&P::new(x, at.y)), literal(text));
+            }
+        }
+    }
+    let objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            sheet.width_mm * PT,
+            h * PT
+        ),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{c}endstream", c.len()),
+    ];
+    // Only ASCII in `out` (text escapes to octal), so bytes and chars agree.
+    let mut out = String::from("%PDF-1.4\n");
+    let mut offs = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offs.push(out.len());
+        let _ = write!(out, "{} 0 obj\n{o}\nendobj\n", i + 1);
+    }
+    let xref = out.len();
+    let _ = write!(out, "xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1);
+    for o in offs {
+        let _ = writeln!(out, "{o:010} 00000 n ");
+    }
+    let _ = write!(out, "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1);
+    out.into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line_sheet(w: f64, h: f64, a: P, b: P) -> Sheet {
+        Sheet {
+            width_mm: w,
+            height_mm: h,
+            marks: vec![Mark::Line { pts: vec![a, b], closed: false, width_mm: 0.3, gray: 0.0, dash_mm: None }],
+        }
+    }
+    fn a4() -> Sheet {
+        line_sheet(210.0, 297.0, P::new(10.0, 10.0), P::new(20.0, 10.0))
+    }
+    fn text(b: &[u8]) -> String {
+        b.iter().map(|&c| c as char).collect()
+    }
+
+    #[test]
+    fn starts_and_ends_like_a_pdf() {
+        let b = write(&a4());
+        assert!(b.starts_with(b"%PDF-1.4"));
+        assert!(b.ends_with(b"%%EOF\n"));
+    }
+
+    #[test]
+    fn xref_offsets_point_at_their_objects() {
+        let s = text(&write(&a4()));
+        let sx = s.rfind("startxref\n").unwrap();
+        let off: usize = s[sx + 10..].lines().next().unwrap().parse().unwrap();
+        assert!(s[off..].starts_with("xref"));
+        let entries: Vec<&str> = s[off..].lines().skip(3).take_while(|l| l.len() == 19).collect();
+        assert_eq!(entries.len(), 5);
+        for (i, e) in entries.iter().enumerate() {
+            let o: usize = e[..10].parse().unwrap();
+            assert!(s[o..].starts_with(&format!("{} 0 obj", i + 1)));
+        }
+    }
+
+    #[test]
+    fn media_box_is_the_paper_in_points() {
+        assert!(text(&write(&a4())).contains("/MediaBox [0 0 595.28 841.89]"));
+        let l = line_sheet(297.0, 210.0, P::new(0.0, 0.0), P::new(1.0, 1.0));
+        assert!(text(&write(&l)).contains("/MediaBox [0 0 841.89 595.28]"));
+    }
+
+    #[test]
+    fn text_is_escaped_and_latin1() {
+        let sh = Sheet {
+            width_mm: 210.0,
+            height_mm: 297.0,
+            marks: vec![Mark::Text { at: P::new(10.0, 10.0), size_pt: 10.0, align: Align::Left, text: "Camisa (Zo\u{eb})\\1 \u{2713}".into() }],
+        };
+        let s = text(&write(&sh));
+        assert!(s.contains(r"(Camisa \(Zo\353\)\\1 ?)"));
+        assert!(s.contains("/Encoding /WinAnsiEncoding"));
+    }
+
+    #[test]
+    fn y_is_flipped() {
+        let s = text(&write(&a4()));
+        assert!(s.contains("28.35 813.54 m"));
+        assert!(s.contains("56.69 813.54 l"));
+    }
+}

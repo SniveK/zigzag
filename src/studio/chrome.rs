@@ -145,6 +145,20 @@ impl Studio {
                 if share.clicked() {
                     self.toggle_share_panel();
                 }
+                let template =
+                    icon_button(ui, Icon::Template, tr("Print Template"), self.template.is_some(), 28.0);
+                if template.clicked() {
+                    // (A second click shuts it, as Share's does its panel.)
+                    if self.template.is_some() {
+                        self.template = None;
+                    } else {
+                        self.run_action(Action::PrintTemplate);
+                        // (It hangs from the button: see `template_window`.)
+                        if let Some(t) = &mut self.template {
+                            t.anchor = Some(template.rect);
+                        }
+                    }
+                }
                 let view = icon_button(ui, Icon::ViewOptions, tr("View Options"), false, 28.0);
                 egui::Popup::from_toggle_button_response(&view)
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)

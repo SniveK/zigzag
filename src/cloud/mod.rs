@@ -567,15 +567,18 @@ pub struct Upload {
 /// refusal, retry the same revision with the original plan layout. The
 /// editable SVG always keeps the full thread records.
 fn send_plan(plan: &[u8], mut put: impl FnMut(&[u8]) -> Result<(), Refused>) -> Result<(), Refused> {
-    match put(plan) {
-        Err(e) if e.status == 400 && e.code == "plan"
-            && e.message.ends_with("the plan file has more after its end") => {
-            match crate::formats::plan::without_vp3_threads(plan) {
-                Some(legacy) => put(&legacy),
-                None => Err(e),
+    let mut current = std::borrow::Cow::Borrowed(plan);
+    loop {
+        match put(&current) {
+            Err(e) if e.status == 400 && e.code == "plan"
+                && e.message.ends_with("the plan file has more after its end") => {
+                let Some(legacy) = crate::formats::plan::older_vp3_plan(&current) else {
+                    return Err(e);
+                };
+                current = std::borrow::Cow::Owned(legacy);
             }
+            result => return result,
         }
-        result => result,
     }
 }
 
@@ -605,6 +608,16 @@ mod tests {
             if b == full { Err(refusal(400)) } else { Ok(()) }
         }).unwrap();
         assert_eq!(sent, [full.clone(), plain.clone()]);
+        d.vp3_threads.get_mut(&0).unwrap().label = Some(crate::formats::read::FileThread {
+            number: "123".into(), ..Default::default()
+        });
+        let named = plan::write(&d, &opt);
+        sent.clear();
+        send_plan(&named, |b| {
+            sent.push(b.to_vec());
+            if b == plain { Ok(()) } else { Err(refusal(400)) }
+        }).unwrap();
+        assert_eq!(sent, [named, full.clone(), plain.clone()]);
         for (bytes, status) in [(&full, 412), (&plain, 400)] {
             let mut tries = 0;
             let err = send_plan(bytes, |_| {

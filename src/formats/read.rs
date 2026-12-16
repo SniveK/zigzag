@@ -85,17 +85,23 @@ impl FileThread {
 /// recolored, so the file's own colors can be named and put back.
 pub const THREAD_ATTR: &str = "data-zigzag-thread";
 
-/// The numeric part of a VP3 thread record. Keep the codes as supplied:
-/// weight and type are not a diameter or a material specification.
+/// A VP3 thread's shades, type and weight, and its optional catalogue
+/// identity. Different catalogue numbers may use the same RGB and codes.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Vp3Thread(Vec<u8>);
+pub struct Vp3Thread {
+    numeric: Vec<u8>,
+    pub(crate) label: Option<FileThread>,
+}
 
 pub const VP3_ATTR: &str = "data-zigzag-vp3";
 
 impl Vp3Thread {
     pub(super) fn new(bytes: &[u8]) -> Option<Self> {
         let count = usize::from(*bytes.first()?);
-        (count > 0 && bytes.len() == 4 + count * 6).then(|| Self(bytes.to_vec()))
+        (count > 0 && bytes.len() == 4 + count * 6).then(|| Self {
+            numeric: bytes.to_vec(),
+            label: None,
+        })
     }
 
     pub fn parse(value: &str) -> Option<Self> {
@@ -108,11 +114,11 @@ impl Vp3Thread {
     }
 
     pub fn color(&self) -> [u8; 3] {
-        [self.0[2], self.0[3], self.0[4]]
+        [self.numeric[2], self.numeric[3], self.numeric[4]]
     }
 
     pub(super) fn bytes(&self) -> &[u8] {
-        &self.0
+        &self.numeric
     }
 }
 
@@ -197,6 +203,22 @@ pub struct StitchFile {
     /// Read from a machine file (not made here): its objects keep the
     /// threads it gave them ([`THREAD_ATTR`]).
     pub opened: bool,
+}
+
+impl StitchFile {
+    /// The checker can present a partial file with its notes. The editor
+    /// would silently turn that partial file into an ordinary design.
+    pub(crate) fn check_vp3_import(&self, ext: &str) -> Result<()> {
+        if ext.eq_ignore_ascii_case("vp3") {
+            if self.incomplete {
+                bail!("{}", self.notes.join(" "));
+            }
+            if self.blocks.is_empty() {
+                bail!("the VP3 file has no stitches in it");
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Jumps in a row a machine takes as a trim, in formats with no trim of
@@ -843,133 +865,136 @@ impl<'a> Vp3<'a> {
     fn units(&mut self) -> Result<f64> {
         Ok(self.i32()? as f64 / 100.0)
     }
+
+    /// Each nested record has its own length. Confine reads to that
+    /// record even when enough bytes remain in the enclosing file.
+    fn block(&mut self, kind: u8, short: &mut bool) -> Result<Self> {
+        if self.take(3)? != [0, kind, 0] {
+            bail!("unexpected VP3 block");
+        }
+        let length = usize::try_from(self.i32()?).map_err(|_| anyhow::anyhow!("invalid VP3 block length"))?;
+        let left = self.d.len() - self.at;
+        *short |= length > left;
+        Ok(Self { d: self.take(length.min(left))?, at: 0 })
+    }
+
+    fn read_design(&mut self, file: &mut StitchFile) -> Result<()> {
+        let center = P::new(self.units()?, -self.units()?);
+        self.take(27)?; // design box and size
+        self.skip_string()?;
+        self.take(24)?; // scale, matrix and "xxPP"
+        self.skip_string()?;
+        let count = self.u16()?;
+        for _ in 0..count {
+            let mut color = self.block(5, &mut file.incomplete)?;
+            let mut pos = center + P::new(color.units()?, -color.units()?);
+            let at = color.at;
+            let shades = color.u8()?;
+            color.take(3 + 6 * usize::from(shades))?;
+            let Some(mut thread) = Vp3Thread::new(&color.d[at..color.at]) else {
+                bail!("VP3 thread has no shades")
+            };
+            let number = color.string()?;
+            let name = color.string()?;
+            let brand = color.string()?;
+            thread.label = FileThread::new(&brand, "", &number, &name);
+            let mut block = StitchBlock {
+                color: thread.color(),
+                given: true,
+                thread: thread.label.clone(),
+                vp3: Some(thread),
+                ..Default::default()
+            };
+            color.take(8)?; // displacement to the end of the block
+            let mut stitches = color.block(1, &mut file.incomplete)?;
+            stitches.take(3)?; // 0A F6 00
+            // A color block normally has a trailing zero outside the
+            // stitch data. Never turn a trailer into a needle movement.
+            if !matches!(&color.d[color.at..], [] | [0]) {
+                file.incomplete = true;
+            }
+            let mut trim = false;
+            while stitches.at < stitches.d.len() {
+                let Ok(pair) = stitches.take(2) else {
+                    file.incomplete = true;
+                    break;
+                };
+                let delta = match pair {
+                    [0x80, 0x01] => {
+                        let Ok(w) = stitches.take(4) else {
+                            file.incomplete = true;
+                            break;
+                        };
+                        let signed = |a, b| i16::from_be_bytes([a, b]) as f64;
+                        P::new(signed(w[0], w[1]), signed(w[2], w[3]))
+                    }
+                    [0x80, 0x02] => continue, // end of long move
+                    [0x80, 0x03] => {
+                        trim = true;
+                        continue;
+                    }
+                    [0x80, _] => {
+                        file.incomplete = true;
+                        break;
+                    }
+                    _ => P::new(pair[0] as i8 as f64, pair[1] as i8 as f64),
+                };
+                // The origin, thread start and position before a trim
+                // are references for deltas, not additional needle points.
+                // A move too long to sew also starts a new piece.
+                pos = pos + delta;
+                if block.runs.is_empty() || trim || delta.x.abs() > 255. || delta.y.abs() > 255. {
+                    block.runs.push(Vec::new());
+                    block.trims.push(trim);
+                    trim = false;
+                }
+                block.runs.last_mut().unwrap().push(pos);
+            }
+            if !block.runs.is_empty() {
+                file.blocks.push(block);
+            }
+        }
+        if self.d[self.at..].starts_with(&[0, 5, 0]) {
+            bail!("unexpected extra VP3 color block");
+        }
+        Ok(())
+    }
 }
 
-/// Husqvarna Viking / Pfaff VP3: one block per thread, each with its color
-/// (RGB), where it starts from the design's center, and its stitches.
+/// Husqvarna Viking / Pfaff VP3. Preserve complete stitches for the
+/// file checker even if a later block or a whole design is missing.
 fn read_vp3(d: &[u8]) -> Result<StitchFile> {
     if !d.starts_with(b"%vsm%") {
         bail!("not a VP3 file");
     }
     let mut f = Vp3 { d, at: 6 };
-    f.skip_string()?; // "Produced by     Software Ltd"
-    f.take(7)?; // 00 02 00, bytes to the end of the file
-    f.skip_string()?; // notes
-    f.take(32)?; // extents, stitch count, thread count, 00 03 00, design length
-    let cx = f.units()?;
-    let cy = -f.units()?;
-    f.take(27)?; // the design's box and size
     f.skip_string()?;
-    f.take(24)?; // 64 64, a unit matrix, "xxPP" 01 00
-    f.skip_string()?; // "Produced by     Software Ltd"
-    let count = f.u16()?;
-    let mut bld = Builder::new();
-    let mut colors = Vec::new();
-    let mut threads = Vec::new();
-    for k in 0..count {
-        if f.at >= d.len() {
-            // Fewer blocks than the header promised: keep what's there.
+    let mut file = StitchFile::default();
+    let mut body = f.block(2, &mut file.incomplete)?;
+    body.skip_string()?; // notes
+    body.take(24)?; // extents, counts and flags
+    let designs = body.u8()?;
+    if designs == 0 {
+        bail!("VP3 file contains no design");
+    }
+    for _ in 0..designs {
+        let result = body.block(3, &mut file.incomplete)
+            .and_then(|mut design| design.read_design(&mut file));
+        if let Err(e) = result {
+            if file.blocks.is_empty() {
+                return Err(e);
+            }
+            file.incomplete = true;
             break;
         }
-        // One thread's block; whether the file ended before it did.
-        let read = (|| -> Result<bool> {
-            f.take(3)?; // 00 05 00
-            let len = f.i32()?;
-            let Some(whole) = usize::try_from(len)
-                .ok()
-                .and_then(|n| f.at.checked_add(n))
-            else {
-                bail!("VP3 thread block has no length")
-            };
-            // (Longer than the file: what's there of it.)
-            let end = whole.min(d.len());
-            let x = f.units()? + cx;
-            let y = -f.units()? + cy;
-            if k > 0 {
-                bld.color_change();
-            }
-            // Where the thread starts. (Any thread after the first starts
-            // where its block says, be that the design's center or on a line
-            // through it; the first, unless that's where the needle is.)
-            let start = P::new(x, y);
-            if k > 0 || start != bld.pos {
-                bld.pos = start;
-                bld.jumped = true;
-            }
-            // Count, transition, six bytes per shade (RGB, parts, length),
-            // type and weight. Keep even records without a thread name.
-            let at = f.at;
-            let shades = f.u8()?;
-            f.take(3 + 6 * usize::from(shades))?;
-            if f.at > end {
-                bail!("VP3 thread block is truncated");
-            }
-            let thread = Vp3Thread::new(&d[at..f.at]);
-            colors.push(thread.as_ref().map_or([0; 3], Vp3Thread::color));
-            bld.blocks.last_mut().unwrap().vp3 = thread;
-            let number = f.string()?;
-            let name = f.string()?;
-            let brand = f.string()?;
-            threads.push(FileThread::new(&brand, "", &number, &name));
-            f.take(15)?; // offset to the next block, 00 01 00, stitch bytes length
-            f.take(3)?; // 0A F6 00
-            let Some(body) = d.get(f.at..end) else {
-                bail!("VP3 thread block is truncated")
-            };
-            f.at = end;
-            let s8 = |b: u8| b as i8 as f64;
-            let s16 = |a: u8, b: u8| i16::from_be_bytes([a, b]) as f64;
-            let mut i = 0;
-            while i + 1 < body.len() {
-                let (b0, b1) = (body[i], body[i + 1]);
-                i += 2;
-                if b0 != 0x80 {
-                    bld.stitch(s8(b0), s8(b1));
-                    continue;
-                }
-                match b1 {
-                    // A long move: 16-bit deltas. Past what a needle sews in
-                    // one stitch, it's travel.
-                    0x01 => {
-                        let Some(w) = body.get(i..i + 4) else { break };
-                        i += 4;
-                        let (x, y) = (s16(w[0], w[1]), s16(w[2], w[3]));
-                        if x.abs() > 255.0 || y.abs() > 255.0 {
-                            bld.jump(x, y);
-                        } else {
-                            bld.stitch(x, y);
-                        }
-                    }
-                    0x03 => bld.cut(), // trim
-                    _ => {}                    // 02: the long move ends
-                }
-            }
-            Ok(whole > d.len())
-        })();
-        match read {
-            Ok(false) => {}
-            // Nothing read yet: not a VP3 that can be opened.
-            Err(e) if k == 0 => return Err(e),
-            // Cut short part way: what was read is kept, and it's said
-            // (as the other readers say it).
-            _ => {
-                bld.cut_short(
-                    "It ends in the middle of a thread's stitches: the file was cut short, so the end of the design is missing.",
-                );
-                break;
-            }
-        }
     }
-    // (A VP3 has no mark at its end: its blocks say how long they are.)
-    bld.threads = threads;
-    let (blocks, notes, incomplete) = bld.finish(colors.into_iter().map(Some), false);
-    Ok(StitchFile {
-        name: String::new(),
-        blocks,
-        notes,
-        incomplete,
-        opened: false,
-    })
+    if body.d[body.at..].starts_with(&[0, 3, 0]) {
+        file.incomplete = true;
+    }
+    if file.incomplete {
+        file.notes.push("The VP3 file is damaged or cut short. Some stitches may be missing.".into());
+    }
+    Ok(file)
 }
 
 /// Read bytes from a local machine file, including its companion thread
@@ -1049,14 +1074,13 @@ pub fn import_svg(f: &StitchFile, ext: &str, group: Option<&str>) -> String {
 }
 
 fn to_svg_in_group(f: &StitchFile, group: Option<&str>, preserve_changes: bool) -> String {
-    // Two VP3 threads may share the first shade yet differ in later
-    // shades, type or weight. Keep their stops before grouping by RGB.
-    // Only then: identical records group by color like any other file.
-    let preserve_changes = preserve_changes
-        || f.blocks.iter().enumerate().any(|(i, a)| {
-            a.vp3.is_some()
-                && f.blocks[..i].iter().any(|b| b.color == a.color && b.vp3 != a.vp3)
-        });
+    // Preserve the order when the same display color stands for
+    // different VP3 threads. An exact repeat can still be grouped.
+    let mut threads = std::collections::HashMap::new();
+    let preserve_changes = preserve_changes || f.blocks.iter().any(|b| {
+        let Some(t) = &b.vp3 else { return false };
+        threads.insert(b.color, t).is_some_and(|previous| previous != t)
+    });
     let mut b = crate::geom::Bounds::empty();
     for p in f.blocks.iter().flat_map(|b| b.runs.iter().flatten()) {
         b.add(*p);
@@ -1118,13 +1142,20 @@ fn to_svg_in_group(f: &StitchFile, group: Option<&str>, preserve_changes: bool) 
             String::new()
         };
         let pin = preserve_changes && group.is_some() && blk.given && !seen.insert(blk.color);
-        let stop = preserve_changes && f.blocks.get(bi + 1).is_some_and(|b| b.color == blk.color);
+        // A change to the very same thread is still a deliberate stop.
+        let stop = (preserve_changes || blk.vp3.is_some())
+            && f.blocks.get(bi + 1).is_some_and(|b| b.color == blk.color);
         for (ri, run) in blk.runs.iter().enumerate() {
             let keep = if pin && ri == 0 { "_keep=1" } else { "" };
+            let cut = if blk.vp3.is_some() && ri > 0 && blk.trims.get(ri) == Some(&true) {
+                "_trimbefore"
+            } else {
+                ""
+            };
             let end = if stop && ri + 1 == blk.runs.len() { "_stop" } else { "" };
             let _ = writeln!(
                 s,
-                r#"    <path id="stitches_{}_{}_manual{keep}{end}" d="{}" fill="none" stroke="{col}" stroke-width="0.4"{original}/>"#,
+                r#"    <path id="stitches_{}_{}_manual{keep}{cut}{end}" d="{}" fill="none" stroke="{col}" stroke-width="0.4"{original}/>"#,
                 bi + 1,
                 ri + 1,
                 path_d(run, c)
@@ -1888,8 +1919,17 @@ mod tests {
             cut.notes
         );
         for n in 0..good.len() {
-            let _ = read_stitch_file(&good[..n], "vp3");
+            if let Ok(partial) = read_stitch_file(&good[..n], "vp3") {
+                assert!(partial.incomplete && !partial.notes.is_empty(), "silent truncation at {n}");
+            }
         }
+        let second = good.windows(3).enumerate().filter(|(_, w)| *w == [0, 5, 0]).nth(1).unwrap().0;
+        let short = &good[..second];
+        let partial = read_stitch_file(short, "vp3").unwrap();
+        assert_eq!(partial.blocks.len(), 1);
+        let mut doc = crate::document::Document::empty();
+        assert!(doc.place_stitch_file(short, "VP3", "part", Default::default()).is_err());
+        assert!(doc.shapes.is_empty());
         for at in 0..good.len() {
             for v in [0x00, 0x7F, 0x80, 0xFF] {
                 let mut bad = good.clone();
@@ -2016,6 +2056,111 @@ mod tests {
         for (a, b) in parsed.blocks.iter().zip(&baseline.blocks) {
             assert_eq!(a.runs, b.runs);
         }
+    }
+
+    #[test]
+    fn vp3_names_distinguish_identical_numeric_threads_in_all_outputs() {
+        use crate::document::Document;
+        use crate::formats::{ExportOptions, plan, repair};
+        let mut d = sample();
+        let (mut t, _) = single_vp3(30);
+        for (i, label) in ["005", "006"].into_iter().enumerate() {
+            d.blocks[i].color = t.color();
+            t.label = Some(FileThread {
+                brand: "Thread & Co".into(), number: label.into(), name: "Rouge éclat".into(),
+            });
+            d.vp3_threads.insert(i, t.clone());
+        }
+        let check = |bytes: &[u8]| {
+            let file = read_stitch_file(bytes, "vp3").unwrap();
+            assert_eq!(file.blocks.len(), 2);
+            for (i, b) in file.blocks.iter().enumerate() {
+                assert_eq!(b.vp3.as_ref(), d.vp3_threads.get(&i));
+                assert_eq!(b.thread, d.vp3_threads[&i].label);
+            }
+            file
+        };
+        let input = more::write_vp3(&d).unwrap();
+        let f = check(&input);
+        check(&repair::check_file(f.clone(), "vp3").write("vp3").unwrap());
+        let svg = import_svg(&f, "vp3", None);
+        let doc = Document::from_svg(&svg, "threads", None).unwrap();
+        let doc = Document::from_svg(&doc.to_svg().unwrap(), "threads", None).unwrap();
+        let mut design = doc.plan();
+        check(&more::write_vp3(&design).unwrap());
+        let plan = plan::write(&design, &ExportOptions::default());
+        let (from_plan, _) = plan::read(&plan).unwrap();
+        check(&more::write_vp3(&from_plan).unwrap());
+        assert!(plan::read(&plan[..plan.len() - 1]).is_err());
+        design.blocks[0].color = [1, 2, 3];
+        let back = read_stitch_file(&more::write_vp3(&design).unwrap(), "vp3").unwrap();
+        assert!(back.blocks[0].thread.is_none());
+    }
+
+    #[test]
+    fn vp3_uses_only_needle_positions_and_keeps_close_trims_and_stops() {
+        use crate::document::Document;
+        use crate::formats::{ExportOptions, LockStyle};
+        let run = |start: f64| Run {
+            trim_before: true,
+            pts: (0..5).map(|k| P::new(start + 10. * f64::from(k), 10.)).collect(),
+        };
+        let color = [30, 40, 50];
+        let d = Design {
+            blocks: vec![
+                Block { color, runs: vec![run(30.), run(74.)] },
+                Block { color, runs: vec![run(122.)] },
+            ],
+            ..Default::default()
+        };
+        let mut opt = ExportOptions::default();
+        opt.lock.style = LockStyle::None;
+        let input = more::write_vp3_with(&d, &opt).unwrap();
+        let f = read_stitch_file(&input, "vp3").unwrap();
+        for (given, read) in d.blocks.iter().zip(&f.blocks) {
+            assert_eq!(given.runs.len(), read.runs.len());
+            for (a, b) in given.runs.iter().zip(&read.runs) {
+                assert_eq!(&a.pts, b);
+            }
+        }
+        let mut placed = Document::empty();
+        placed.place_stitch_file(&input, "vp3", "trim", Default::default()).unwrap();
+        let opened = Document::from_svg(&import_svg(&f, "vp3", None), "trim", None).unwrap();
+        for doc in [opened, placed] {
+            let back = Document::from_svg(&doc.to_svg().unwrap(), "trim", None).unwrap().plan();
+            assert_eq!(back.blocks.len(), 2);
+            assert_eq!(back.blocks[0].runs.len(), 2);
+            assert!(back.blocks[0].runs[1].trim_before);
+        }
+    }
+
+    #[test]
+    fn vp3_skips_leading_empty_threads_without_shifting_the_palette() {
+        let mut d = sample();
+        let (t, _) = single_vp3(30);
+        d.blocks.insert(0, Block { color: [255; 3], runs: vec![] });
+        d.vp3_threads.insert(1, t.clone());
+        let back = read_stitch_file(&more::write_vp3(&d).unwrap(), "vp3").unwrap();
+        assert_eq!(back.blocks.len(), 2);
+        assert_eq!(back.blocks[0].vp3.as_ref(), Some(&t));
+        assert_eq!(back.blocks[1].color, d.blocks[2].color);
+    }
+
+    #[test]
+    fn vp3_reads_each_design_at_its_own_offset() {
+        let (_, mut bytes) = single_vp3(30);
+        let file = bytes.windows(3).position(|w| w == [0, 2, 0]).unwrap();
+        let block = bytes.windows(3).position(|w| w == [0, 3, 0]).unwrap();
+        let mut second = bytes[block..].to_vec();
+        second[7..11].copy_from_slice(&10000_i32.to_be_bytes());
+        bytes[block - 1] = 2;
+        bytes.extend(second);
+        let length = (bytes.len() - file - 7) as u32;
+        bytes[file + 3..file + 7].copy_from_slice(&length.to_be_bytes());
+        let f = read_stitch_file(&bytes, "vp3").unwrap();
+        assert!(!f.incomplete);
+        assert_eq!(f.blocks.len(), 2);
+        assert_eq!(f.blocks[1].runs[0][0].x - f.blocks[0].runs[0][0].x, 5.);
     }
 
     #[test]

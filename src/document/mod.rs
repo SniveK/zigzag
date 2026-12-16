@@ -518,6 +518,7 @@ impl Document {
             let bytes =
                 std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
             let file = crate::formats::read::read_stitch_file_at(&bytes, path)?;
+            file.check_vp3_import(&ext)?;
             let svg = crate::formats::read::import_svg(&file, &ext, None);
             let mut d = Document::from_svg(&svg, &name, None)?;
             // A file brought in is sewn as it came: its stitches aren't
@@ -683,6 +684,9 @@ impl Document {
                     let mut t = OriginalThread::parse(n.attribute(THREAD_ATTR)?)?;
                     t.vp3 = n.attribute(VP3_ATTR).and_then(Vp3Thread::parse)
                         .filter(|v| Some(v.color()) == t.color);
+                    if let Some(v) = &mut t.vp3 {
+                        v.label.clone_from(&t.thread);
+                    }
                     Some((n.attribute("id")?.to_string(), t))
                 })
                 .collect();
@@ -1275,6 +1279,7 @@ impl Document {
                 ext.to_ascii_uppercase()
             );
         }
+        file.check_vp3_import(ext)?;
         let svg = crate::formats::read::import_svg(file, ext, Some(&placed_group_id(name)));
         let added = self.add_svg(&svg, place)?;
         // The id keeps only words that aren't stitch settings: the group's

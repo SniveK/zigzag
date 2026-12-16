@@ -21,6 +21,8 @@ use std::cell::Cell;
 pub struct Window {
     /// The Shapes view is on: no stitches show.
     pub shows_shapes: bool,
+    /// Optional display width supplied by the host, independent of the stitch plan.
+    pub preview_thread_mm: Option<f64>,
     /// Nothing needs the stitches yet: they can be planned once editing
     /// pauses.
     pub stitches_can_wait: bool,

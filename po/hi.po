@@ -5041,6 +5041,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "सिर्फ़ तब, जब स्टिच GPU से दिखाए जाएँ (सेटिंग › जनरल)।"
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "धागे की चौड़ाई"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "केवल पूर्वावलोकन के लिए। टाँकों की दूरी और मशीन की फ़ाइलें नहीं बदलतीं।"
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "रीसेट करें"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "कपड़े का रंग"
 
@@ -5356,10 +5368,6 @@ msgstr "दूसरा रैंडम रूप"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "कोनों को ड्रैग करें।"
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "रीसेट करें"
 
 #: src/studio/distort.rs
 msgid "Pucker"

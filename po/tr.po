@@ -5041,6 +5041,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "Yalnızca dikişler GPU ile çizildiğinde (Ayarlar › Genel)."
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "İplik kalınlığı"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "Yalnızca önizleme. Dikiş aralığı ve makine dosyaları değişmez."
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "Kumaş rengi"
 
@@ -5356,10 +5368,6 @@ msgstr "Başka bir rastgele düzen"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "Köşeleri sürükleyin."
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "Sıfırla"
 
 #: src/studio/distort.rs
 msgid "Pucker"

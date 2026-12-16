@@ -5041,6 +5041,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "Solo cuando las puntadas se dibujan en la GPU (Ajustes › General)."
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "Grosor del hilo"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "Solo para la vista previa. No cambia la separación entre puntadas ni los archivos de máquina."
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "Restablecer"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "Color de la tela"
 
@@ -5356,10 +5368,6 @@ msgstr "Otra disposición aleatoria"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "Arrastra las esquinas."
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "Restablecer"
 
 #: src/studio/distort.rs
 msgid "Pucker"

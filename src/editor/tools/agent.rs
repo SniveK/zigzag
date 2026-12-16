@@ -66,7 +66,12 @@ impl ToolResult {
 pub const SHOWS_MM: f64 = 1.0;
 /// How wide the stitches are drawn to see where a setting's thread lies.
 pub const LOOK_PX: u32 = 1200;
-/// Thread as drawn, mm.
+/// Range for preview display only. Keep analysis independent of user preferences.
+pub const PREVIEW_THREAD_MIN_MM: f64 = 0.05;
+pub const PREVIEW_THREAD_MAX_MM: f64 = 2.0;
+pub const PREVIEW_THREAD_DEFAULT_MM: f64 = 0.40;
+
+/// Reference width for comparing stitch plans, mm.
 pub const THREAD_MM: f64 = 0.38;
 
 /// The thread charts' ids, as tools take them (with "none" first, for one
@@ -5651,13 +5656,19 @@ impl Workspace {
             None => false,
             Some(v) => v.as_bool().ok_or("`artwork` must be true or false")?,
         };
+        let thread_mm = match args.get("thread_mm") {
+            None => self.window().preview_thread_mm.unwrap_or(PREVIEW_THREAD_DEFAULT_MM),
+            Some(v) => v.as_f64()
+                .filter(|w| (PREVIEW_THREAD_MIN_MM..=PREVIEW_THREAD_MAX_MM).contains(w))
+                .ok_or_else(|| format!("thread_mm must be a number from {PREVIEW_THREAD_MIN_MM} to {PREVIEW_THREAD_MAX_MM}"))?,
+        };
         let region = self.preview_region(ed, args)?;
         let art = artwork.then(|| self.artwork(ed));
         let opt = PreviewOptions {
             hoop_mm: fit_hoop.then(|| ed.doc.settings.hoop),
             background: ed.doc.settings.cloth,
             show_jumps,
-            thread_mm: 0.38,
+            thread_mm,
             marks: self.note_marks.clone(),
             region,
             art,

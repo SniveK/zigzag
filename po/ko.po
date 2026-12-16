@@ -4975,6 +4975,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "스티치를 GPU로 그릴 때만 사용할 수 있습니다(설정 › 일반)."
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "실 굵기"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "미리보기에만 적용됩니다. 스티치 간격과 기계용 파일은 변경되지 않습니다."
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "재설정"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "원단 색상"
 
@@ -5288,10 +5300,6 @@ msgstr "다른 무작위 배치"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "모퉁이를 드래그하세요."
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "재설정"
 
 #: src/studio/distort.rs
 msgid "Pucker"

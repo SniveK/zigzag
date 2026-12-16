@@ -72,6 +72,7 @@ Laid out like Illustrator, styled like a Mac app.
 
 ## Thread colors
 
+- **Preview thread width:** In View Options, drag the Thread width value or click it to enter 0.05 to 2.00 mm. Reset restores 0.40 mm. Studio remembers this display setting on this computer. It does not change stitch spacing, thread charts or machine exports. Zoom in to judge narrow gaps.
 - **Thread colors and palettes:** the picker shows the nearest Brother/Janome thread, a palette to click (Brother, Janome or your own), and a small custom color field. Make palettes from scratch, from the design, or from a thread kit you own (the palette's ≡ menu › New Palette from Thread Kit: Brother's 12, 40 and 22 color sets, or 40 + 22 for all 61; then Match All keeps a design to the threads in your box), add the selection's thread with +, right-click to remove; they're remembered between launches.
 - **Threads panel:** each of the design's threads once, with how many objects use it. Click a row to select everything in that thread; click a swatch to change that thread everywhere. The panel's ≡ menu has Group Colors, Match All to the chosen palette, and Show Palette puts a palette to click under the list (off by default, since the thread picker has the same palettes).
 

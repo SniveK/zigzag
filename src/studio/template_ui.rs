@@ -33,6 +33,8 @@ pub struct TemplateUi {
     made: Option<(Outline, f64, Paper, bool)>,
     header: String,
     sheet: Result<Sheet, SheetError>,
+    /// One preview-sized texture per sheet, independent of the window position.
+    silhouette: Option<egui::TextureHandle>,
 }
 
 impl TemplateUi {
@@ -68,6 +70,7 @@ impl TemplateUi {
         if self.made != Some(now) {
             let o = self.options();
             self.sheet = template::sheet(&self.stitches, &o);
+            self.silhouette = None;
             self.header = o.header;
             self.made = Some(now);
         }
@@ -102,9 +105,39 @@ fn paper_name(p: Paper) -> &'static str {
     }
 }
 
+/// The silhouette can have tens of thousands of corners. Rasterize just
+/// this layer at preview resolution, retaining the vector rings for the PDF.
+fn silhouette_image(rings: &[Vec<P>], rgb: [u8; 3], size_mm: (f64, f64)) -> egui::ColorImage {
+    use resvg::tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+    let scale = 2.0 * (PREVIEW.x as f64 / size_mm.0).min(PREVIEW.y as f64 / size_mm.1);
+    let w = (size_mm.0 * scale).ceil() as u32;
+    let h = (size_mm.1 * scale).ceil() as u32;
+    let mut pix = Pixmap::new(w, h).unwrap();
+    let mut path = PathBuilder::new();
+    for ring in rings {
+        let Some((first, rest)) = ring.split_first() else { continue };
+        path.move_to(first.x as f32, first.y as f32);
+        for point in rest {
+            path.line_to(point.x as f32, point.y as f32);
+        }
+        path.close();
+    }
+    if let Some(path) = path.finish() {
+        let mut paint = Paint::default();
+        paint.set_color_rgba8(rgb[0], rgb[1], rgb[2], 255);
+        paint.anti_alias = true;
+        let transform = Transform::from_scale(w as f32 / size_mm.0 as f32, h as f32 / size_mm.1 as f32);
+        pix.fill_path(&path, &paint, FillRule::EvenOdd, transform, None);
+    }
+    egui::ColorImage::from_rgba_premultiplied([w as usize, h as usize], pix.data())
+}
+
 /// The sheet on white paper of `size_mm`, as big as fits in `r`: what
 /// prints, but for dashed lines, drawn solid (too fine to tell apart here).
-fn paint(ui: &egui::Ui, r: egui::Rect, size_mm: (f64, f64), marks: &[Mark]) {
+fn paint(
+    ui: &egui::Ui, r: egui::Rect, size_mm: (f64, f64), marks: &[Mark],
+    silhouette: &mut Option<egui::TextureHandle>,
+) {
     let pad = space::M;
     let s = ((r.width() - 2.0 * pad) / size_mm.0 as f32).min((r.height() - 2.0 * pad) / size_mm.1 as f32);
     let paper = egui::Rect::from_center_size(r.center(), Vec2::new(size_mm.0 as f32, size_mm.1 as f32) * s);
@@ -115,15 +148,21 @@ fn paint(ui: &egui::Ui, r: egui::Rect, size_mm: (f64, f64), marks: &[Mark]) {
     let color = |[r, g, b]: [u8; 3]| Color32::from_rgb(r, g, b);
     for m in marks {
         match m {
+            // The cross has four small triangular arrowheads.
+            Mark::Fill { rings, rgb } if rings.len() == 1 && rings[0].len() == 3 => {
+                let points = rings[0].iter().copied().map(at).collect();
+                painter.add(egui::Shape::convex_polygon(points, color(*rgb), Stroke::NONE));
+            }
             Mark::Fill { rings, rgb } => {
-                let mut corners = Vec::new();
-                crate::shapes_view::triangulate(rings, &mut corners);
-                let mut mesh = egui::Mesh::default();
-                for p in corners {
-                    mesh.colored_vertex(at(p), color(*rgb));
-                }
-                mesh.indices = (0..mesh.vertices.len() as u32).collect();
-                painter.add(mesh);
+                let texture = silhouette.get_or_insert_with(|| {
+                    ui.ctx().load_texture(
+                        "template silhouette",
+                        silhouette_image(rings, *rgb, size_mm),
+                        egui::TextureOptions::LINEAR,
+                    )
+                });
+                let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.));
+                painter.image(texture.id(), paper, uv, Color32::WHITE);
             }
             Mark::Line { pts, closed, width_mm, rgb, .. } => {
                 let pts: Vec<Pos2> = pts.iter().map(|&p| at(p)).collect();
@@ -175,6 +214,7 @@ impl Studio {
             made: None,
             header: String::new(),
             sheet: Err(SheetError::Empty),
+            silhouette: None,
         });
         self.refresh_template();
     }
@@ -235,8 +275,8 @@ impl Studio {
                         let backdrop = if p.dark { Color32::from_rgb(28, 28, 30) } else { Color32::from_rgb(227, 227, 229) };
                         ui.painter().rect_filled(r, 6.0, backdrop);
                         match &t.sheet {
-                            Ok(s) => paint(ui, r, (s.width_mm, s.height_mm), &s.marks),
-                            Err(_) => paint(ui, r, t.paper.size_mm(), &[]),
+                            Ok(s) => paint(ui, r, (s.width_mm, s.height_mm), &s.marks, &mut t.silhouette),
+                            Err(_) => paint(ui, r, t.paper.size_mm(), &[], &mut t.silhouette),
                         }
                         ui.add_space(space::S);
                         // (The header, which is small on the sheet here.)
@@ -409,6 +449,24 @@ mod tests {
 
     fn save_enabled(h: &Harness<'_, Studio>) -> bool {
         !h.get_by_label("Save PDF…").accesskit_node().is_disabled()
+    }
+
+    #[test]
+    fn silhouette_is_cached_until_the_sheet_changes() {
+        let mut h = studio_with(SQUARE);
+        let texture = |s: &Studio| s.template.as_ref().unwrap().silhouette.as_ref().map(|t| t.id());
+        assert!(texture(h.state()).is_none());
+        h.state_mut().template.as_mut().unwrap().colors = false;
+        h.run_steps(3);
+        let id = texture(h.state()).unwrap();
+        h.run_steps(5);
+        assert_eq!(texture(h.state()), Some(id));
+        h.state_mut().template.as_mut().unwrap().margin_mm = 5.;
+        h.run_steps(3);
+        assert_ne!(texture(h.state()).unwrap(), id);
+        h.state_mut().template.as_mut().unwrap().colors = true;
+        h.run_steps(3);
+        assert!(texture(h.state()).is_none());
     }
 
     #[test]

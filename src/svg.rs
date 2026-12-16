@@ -1257,7 +1257,7 @@ fn retraced(ring: &[P]) -> Option<Polyline> {
     ok.then(|| ring[..=n / 2].to_vec())
 }
 
-fn collect_glyphs(g: &usvg::Group, rings: &mut Vec<Polyline>, color: &mut Option<[u8; 3]>) {
+pub(crate) fn collect_glyphs(g: &usvg::Group, rings: &mut Vec<Polyline>, color: &mut Option<[u8; 3]>) {
     for node in g.children() {
         match node {
             usvg::Node::Group(g) => collect_glyphs(g, rings, color),

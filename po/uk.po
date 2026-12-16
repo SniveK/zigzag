@@ -13744,12 +13744,10 @@ msgstr "Повторити запит до {host}"
 msgid "Connect {name}"
 msgstr "Підключити {name}"
 
-#, python-format
 #: src/studio/zoom.rs
 msgid "Zoom: 100% is your design's real size on this screen"
 msgstr "Масштабування: 100% відповідає фактичному розміру дизайну на цьому екрані"
 
-#, python-format
 #: src/studio/zoom.rs
 msgid "Zoom: this display doesn't say how large it is, so 100% is about the real size"
 msgstr "Масштабування: фізичний розмір цього екрана невідомий, тому 100% приблизно відповідає фактичному розміру дизайну"

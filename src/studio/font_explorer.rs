@@ -248,12 +248,22 @@ impl Studio {
                         }
                         _ => None,
                     });
+            // Apply the BX digitizer's default once. Subsequent edits to
+            // the field are authoritative for both the sample and Use Font.
+            let height = if item.bx && item.name != base.font {
+                let mut spec = base.clone();
+                spec.font.clone_from(&item.name);
+                crate::lettering::picked_font(&mut spec, std::slice::from_ref(item));
+                spec.size_mm
+            } else {
+                base.size_mm
+            };
             rows.push(Row {
                 font: item.clone(),
                 search: item.name.to_lowercase(),
                 styles: available,
                 style,
-                height: base.size_mm,
+                height,
                 category,
             });
         }
@@ -358,10 +368,10 @@ impl Explorer {
         spec.font = row.font.name.clone();
         spec.bold = row.style & 1 != 0;
         spec.italic = row.style & 2 != 0;
-        spec.size_mm = row.height;
         if spec.font != self.base.font {
             crate::lettering::picked_font(&mut spec, std::slice::from_ref(&row.font));
         }
+        spec.size_mm = row.height;
         spec
     }
 
@@ -750,6 +760,7 @@ impl Explorer {
             .iter()
             .find(|(k, _)| *k == key)
             .and_then(|(_, d)| d.as_ref());
+        let warning = row.font.bx.then(|| crate::lettering::bx_size_warning(&self.spec(i))).flatten();
         let zoom = &mut self.zoom[slot];
         let frame = rect
             .shrink2(vec2(14., 0.))
@@ -870,11 +881,18 @@ impl Explorer {
                         }
                     });
             }
-            theme::number(
-                &mut bar,
-                units::drag_mm(&mut row.height, 3.0..=self.base.size_mm.max(40.), 0.1),
-            )
-            .on_hover_text(tr("Letter height"));
+            let max_height = crate::lettering::max_height(&row.font.name).max(self.base.size_mm);
+            let field = units::drag_mm(&mut row.height, 3.0..=max_height, 0.1)
+                .clamp_existing_to_range(false);
+            theme::number(&mut bar, field).on_hover_text(tr("Letter height"));
+        }
+        if let Some(warning) = warning {
+            let label = egui::Label::new(egui::RichText::new(&warning).size(11.).color(ink)).truncate();
+            let area = rect.shrink2(vec2(14., 8.)).with_min_y(rect.bottom() - 36.)
+                .with_max_x(rect.right() - 106.);
+            if area.width() > 0. {
+                ui.put(area, label).on_hover_text(warning);
+            }
         }
         let changed = old != (row.style, row.height);
         zoom.buttons(ui, rect);
@@ -1271,6 +1289,33 @@ mod tests {
             color: [30, 40, 80],
             ..TextSpec::default()
         }
+    }
+
+    #[test]
+    fn bx_height_matches_the_field_in_preview_and_draft() {
+        use zigzag::formats::bx;
+        let name = "ZigZag test BX 20mm";
+        bx::insert_font(bx::BxFont {
+            name: name.into(), copyright: None, usage: None,
+            glyphs: Default::default(), cap: 20. / bx::UNIT_MM,
+        });
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let e = s.lettering.explorer.as_mut().unwrap();
+        let i = e.rows.iter().position(|r| r.font.name == name).unwrap();
+        e.select(i);
+        assert_eq!(e.rows[i].height, 20.);
+        e.rows[i].height = 12.;
+        assert_eq!(e.sample(i).spec.size_mm, 12.);
+        let mut h = Harness::builder().with_size(vec2(1100., 760.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(12);
+        h.get_by_label("Use Font").click();
+        h.run_steps(3);
+        let applied = h.state().lettering.new.as_ref().unwrap();
+        assert_eq!(applied.font, name);
+        assert_eq!(applied.size_mm, 12.);
     }
 
     #[test]

@@ -494,6 +494,12 @@ const BY_LETTER: &str = "lettering-direction-by-letter";
 /// digitized at before their stitches are too long or too crowded.
 const BX_SCALE: std::ops::RangeInclusive<f64> = 0.8..=1.2;
 
+pub(crate) fn max_height(name: &str) -> f64 {
+    zigzag::formats::bx::font(name).map_or(40.0, |f| {
+        (f.cap * zigzag::formats::bx::UNIT_MM * 1.5).ceil().clamp(40.0, 200.0)
+    })
+}
+
 /// Lettering in a BX font scaled past [`BX_SCALE`]: what to say.
 pub(crate) fn bx_size_warning(spec: &TextSpec) -> Option<String> {
     let font = zigzag::formats::bx::font(&spec.font)?;
@@ -827,9 +833,7 @@ impl Studio {
                         .on_hover_text(tr("Thread color"))
                         .changed();
                 });
-                let max_height = bx_font.as_ref().map_or(40.0, |f| {
-                    (f.cap * zigzag::formats::bx::UNIT_MM * 1.5).ceil().clamp(40.0, 200.0)
-                });
+                let max_height = max_height(&spec.font);
                 fm.row(tr("Height"), |ui, _| {
                     committed |= num(ui, &mut spec.size_mm, 3.0..=max_height, 0.5, tr("Letter height"))
                 });

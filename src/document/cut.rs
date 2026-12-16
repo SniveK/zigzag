@@ -145,6 +145,51 @@ impl<'a> Column<'a> {
         })
     }
 
+    /// Count only brush components connected *inside* the column. A drag
+    /// can leave the column, go around an end and nick the other edge.
+    fn cut_through(&self, a: &BezPath, b: &BezPath, band: &[Polyline], under: &dyn Fn(P) -> bool) -> bool {
+        if a.len() != b.len() || a.is_empty() {
+            return false;
+        }
+        let gaps = |rail: &SubPath, kept: &BezPath| {
+            let mut from = rail.anchors.first().unwrap().p;
+            let mut gaps = Vec::new();
+            for sp in kept {
+                let to = sp.anchors.first().unwrap().p;
+                if from.dist(to) >= SAME {
+                    gaps.push((from + to) * 0.5);
+                }
+                from = sp.anchors.last().unwrap().p;
+            }
+            let to = rail.anchors.last().unwrap().p;
+            if from.dist(to) >= SAME {
+                gaps.push((from + to) * 0.5);
+            }
+            gaps
+        };
+        let left = gaps(self.a, a);
+        let right = gaps(&self.b, b);
+        if left.is_empty() || left.len() != right.len() {
+            return false;
+        }
+        if band.is_empty() {
+            // Predicate-only callers cannot supply a connected region.
+            // Require the crossing itself to be covered in that case.
+            return left.iter().zip(right).all(|(&x, y)| {
+                let n = (x.dist(y) / SAME).ceil().clamp(8., 1024.) as usize;
+                (1..n).all(|k| under(x + (y - x) * (k as f64 / n as f64)))
+            });
+        }
+        let inside = op(&self.rails.outline(), band, PathOp::Intersect);
+        let spans = boolean::parts(&inside, FillRule::EvenOdd).into_iter().filter(|part| {
+            let contacts = |rail: &[P]| part.iter().flatten().any(|&p| {
+                rail.windows(2).any(|w| off_segment(p, w[0], w[1]) <= SAME)
+            });
+            contacts(&self.rails.a) && contacts(&self.rails.b)
+        }).count();
+        spans == left.len()
+    }
+
     /// Pair the surviving sections in order. A stroke that only hits
     /// one side, or erases opposite ends, isn't a cut across the column.
     fn pieces(&self, a: BezPath, b: BezPath) -> Option<Vec<BezPath>> {
@@ -258,12 +303,14 @@ impl Document {
     pub(super) fn divide_lines(&mut self, lines: &[usize]) -> Result<Vec<usize>> {
         let mut made = Vec::new();
         let mut gone = Vec::new();
+        let mut paths = self.all_edit_paths();
         for i in self.uid_indices(lines) {
             let shape = &self.shapes[i];
             if shape.params.rails.is_some() || column_indices(shape).is_some() {
                 continue;
             }
-            let path = self.edit_path(i)?;
+            self.require_editable_paths([i])?;
+            let path = paths[i].take().context("couldn't read the selected path")?;
             if path.len() > 1 {
                 gone.push(i);
                 made.extend(self.line_pieces(i, path.into_iter().map(|sp| vec![sp]).collect()));
@@ -281,7 +328,8 @@ impl Document {
             if let (Some(a), Some(b)) = (
                 pathtools::knife_line(col.a, cut),
                 pathtools::knife_line(&col.b, cut),
-            ) && let Some(parts) = col.pieces(a, b)
+            ) && boolean::slice(&col.rails.outline(), FillRule::EvenOdd, &[cut.to_vec()]).len() == a.len()
+                && let Some(parts) = col.pieces(a, b)
             {
                 return self.line_pieces(i, parts);
             }
@@ -520,6 +568,17 @@ impl Document {
         under: &dyn Fn(P) -> bool,
         min_len: f64,
     ) -> Result<Erased> {
+        self.erase_paths_in(indices, &[], under, min_len)
+    }
+
+    /// Path Eraser with a brush footprint for pairing satin rail cuts.
+    pub fn erase_paths_in(
+        &mut self,
+        indices: &[usize],
+        band: &[Polyline],
+        under: &dyn Fn(P) -> bool,
+        min_len: f64,
+    ) -> Result<Erased> {
         let mut kept: Vec<_> = indices
             .iter()
             .filter_map(|&i| self.shapes.get(i).map(|s| s.uid))
@@ -533,6 +592,9 @@ impl Document {
                 let b = erase(std::slice::from_ref(&col.b))?;
                 if a.is_empty() && b.is_empty() {
                     return Some(Vec::new());
+                }
+                if !col.cut_through(&a, &b, band, under) {
+                    return None;
                 }
                 col.pieces(a, b)?
             } else {
@@ -617,7 +679,7 @@ impl Document {
         // name by uid below.
         if !lines.is_empty() {
             let idx = self.uid_indices(&lines);
-            let erased = self.erase_paths(&idx, under, min_len)?;
+            let erased = self.erase_paths_in(&idx, &region, under, min_len)?;
             out.changed += erased.changed;
             out.gone += erased.gone;
             kept.extend(erased.objects.iter().map(|&i| self.shapes[i].uid));
@@ -908,6 +970,64 @@ mod tests {
                     assert_eq!(s.params.kind, Some(Kind::Fill));
                     assert_eq!(s.params.angle, Some(37.));
                     assert_eq!(d.edit_path(i).unwrap()[0].closed, !opens);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_piece_import_leaves_the_entire_cut_untouched() {
+        let mut d = doc();
+        let i = at(&d, "run");
+        let before = d.to_svg().unwrap();
+        let path = d.edit_path(i).unwrap();
+        let mut made = d.line_pieces(i, vec![path.clone(), path]);
+        made[1].line = Some(0.);
+        assert!(d.insert_made(made, &[i]).is_err());
+        assert_eq!(d.to_svg().unwrap(), before);
+    }
+
+    #[test]
+    fn hairline_cut_preserves_both_runs_and_sewing_order() {
+        let mut d = Document::from_svg(&ART.replace("0.5", "0.004"), "t", None).unwrap();
+        let i = at(&d, "run");
+        let pieces = d.knife(&[i], &[pt(&d, 50., 40.), pt(&d, 50., 50.)]).unwrap();
+        assert_eq!(pieces, [i, i + 1]);
+        for doc in [&d, &reopen(&d)] {
+            assert_eq!(doc.shapes.len(), 5);
+            for &j in &pieces {
+                let Geometry::Stroke { width, .. } = doc.shapes[j].geometry else { panic!() };
+                assert!((width - 0.04).abs() < 1e-5);
+                assert!(doc.plan().per_shape[j] > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn erasing_around_an_end_does_not_cut_between_unrelated_contacts() {
+        let mut source = Document::empty();
+        let pair = |x| [(P::new(x, 0.), true), (P::new(x, 50.), true)];
+        source.add_column(&[pair(-200.), pair(0.), pair(200.)], [42, 43, 44]).unwrap();
+        let detour = [
+            P::new(-140., 5.), P::new(-140., -40.), P::new(-260., -40.),
+            P::new(-260., 90.), P::new(140., 90.), P::new(140., 45.),
+        ];
+        let slant = [P::new(-120., -20.), P::new(-60., 70.)];
+        let twice = [P::new(-100., -20.), P::new(-100., 70.), P::new(100., 70.), P::new(100., -20.)];
+        for (drag, n) in [(&detour[..], 1), (&slant[..], 2), (&twice[..], 3)] {
+            let band = boolean::brush_area(drag, 20.);
+            let under = |p| drag.windows(2).any(|w| off_segment(p, w[0], w[1]) <= 10.);
+            for path_only in [true, false] {
+                let mut d = source.clone();
+                let result = if path_only {
+                    d.erase_paths(&[0], &under, 1.)
+                } else {
+                    d.erase(&[0], &band, &under, 1.)
+                }.unwrap();
+                assert_eq!(d.shapes.len(), n);
+                if n == 1 {
+                    assert_eq!(result.changed, 0);
+                    assert_eq!(d.to_svg().unwrap(), source.to_svg().unwrap());
                 }
             }
         }

@@ -433,15 +433,31 @@ impl Document {
     /// [`Document::insert_shapes`], each new object placed as its [`Made`]
     /// says, batched into one XML parse and one linear-time edit pass.
     pub(super) fn insert_made(&mut self, made: Vec<Made>, gone: &[usize]) -> Result<Vec<usize>> {
-        // Where each is to be sewn: just before the object it's beside,
-        // or, that one being about to go, before the next that stays.
+        // A cut must keep every surviving section. A zero-length path or
+        // an SVG style can make a replacement disappear during import.
+        if made.iter().any(|m| m.line.is_some()) {
+            let mut next = self.clone();
+            let count = made.len();
+            let pieces = next.replace_made(made, gone)?;
+            if pieces.len() != count {
+                bail!("couldn't preserve every piece of the cut");
+            }
+            *self = next;
+            Ok(pieces)
+        } else {
+            self.replace_made(made, gone)
+        }
+    }
+
+    fn replace_made(&mut self, made: Vec<Made>, gone: &[usize]) -> Result<Vec<usize>> {
+        // Compute each next surviving neighbour once, including long
+        // stretches replaced in their entirety by Divide.
         let gone_set: HashSet<usize> = gone.iter().copied().collect();
-        let before = |i: usize| -> Option<usize> {
-            (i..self.shapes.len())
-                .find(|j| !gone_set.contains(j))
-                .map(|j| self.shapes[j].uid)
-        };
-        let slots: Vec<Option<usize>> = made.iter().map(|m| before(m.beside)).collect();
+        let mut before = vec![None; self.shapes.len() + 1];
+        for i in (0..self.shapes.len()).rev() {
+            before[i] = if gone_set.contains(&i) { before[i + 1] } else { Some(self.shapes[i].uid) };
+        }
+        let slots: Vec<_> = made.iter().map(|m| before.get(m.beside).copied().flatten()).collect();
         let mut looks: Vec<(String, [u8; 3], Params)> = Vec::with_capacity(made.len());
         if !made.is_empty() {
             let base_m = self.mm_to_user()?;
@@ -452,9 +468,9 @@ impl Document {
                 let mut used: HashSet<String> = by_id.keys().map(|s| (*s).to_string()).collect();
                 let mut next_suffix: HashMap<String, usize> = HashMap::new();
                 for m in made {
-                    let paint = match m.line {
+                    let mut paint = match m.line {
                         Some(w) => format!(
-                            "fill=\"none\" stroke=\"#000\" stroke-width=\"{w:.2}\" stroke-linejoin=\"round\" stroke-linecap=\"round\""
+                            "fill=\"none\" stroke=\"#000\" stroke-width=\"{w}\" stroke-linejoin=\"round\" stroke-linecap=\"round\""
                         ),
                         None => "fill=\"#000\" fill-rule=\"evenodd\"".to_string(),
                     };
@@ -477,6 +493,16 @@ impl Document {
                     let orig = *by_id
                         .get(s.id.as_str())
                         .ok_or_else(|| anyhow!("element {} not found", s.id))?;
+                    // A split stroke inherits the file's thread, including
+                    // its original shades. Recolouring is checked at planning.
+                    if m.line.is_some() && s.part == Part::Stroke {
+                        use crate::formats::read::{THREAD_ATTR, VP3_ATTR};
+                        for attr in [THREAD_ATTR, VP3_ATTR] {
+                            if let Some(value) = orig.attribute(attr) {
+                                paint.push_str(&format!(r#" {attr}="{}""#, super::xml_escape(value)));
+                            }
+                        }
+                    }
                     // What holds it at the depth it's to go in: the element itself,
                     // or the ancestor just inside the last group kept.
                     let n = match m.keep {
@@ -558,26 +584,35 @@ impl Document {
                 None => uids.push(None),
             }
         }
-        // In a design with a sewing order of its own (an `o=` in every
-        // id), what's new has none, and has been read in as sewn last:
-        // each goes to its place. The last first, so that those beside
-        // one object stay in the order they were made.
-        let mut slot_of: HashMap<Option<usize>, usize> = HashMap::new();
-        for (uid, slot) in uids.iter().zip(&slots).rev() {
-            let Some(uid) = *uid else { continue };
-            let Some(at) = self.shapes.iter().position(|s| s.uid == uid) else {
-                continue;
-            };
-            // Before the one made after it for the same place, if any.
-            let next = slot_of.get(slot).copied().or(*slot);
-            let to = next
-                .and_then(|n| self.shapes.iter().position(|s| s.uid == n))
-                .unwrap_or(self.shapes.len());
-            if at + 1 != to {
-                let s = self.shapes.remove(at);
-                self.shapes.insert(if at < to { to - 1 } else { to }, s);
+        // A custom sewing order can put all new paths last. Collect them
+        // in creation order and splice each group before its neighbour.
+        let mut created: HashMap<_, _> = uids.iter().flatten().map(|&uid| (uid, None)).collect();
+        let mut kept = Vec::with_capacity(self.shapes.len());
+        for shape in std::mem::take(&mut self.shapes) {
+            if let Some(piece) = created.get_mut(&shape.uid) {
+                *piece = Some(shape);
+            } else {
+                kept.push(shape);
             }
-            slot_of.insert(*slot, uid);
+        }
+        let mut groups: HashMap<Option<usize>, Vec<_>> = HashMap::new();
+        for (uid, slot) in uids.iter().zip(slots) {
+            if let Some(uid) = uid && let Some(Some(shape)) = created.remove(uid) {
+                groups.entry(slot).or_default().push(shape);
+            }
+        }
+        self.shapes.reserve(kept.len() + uids.len());
+        for shape in kept {
+            if let Some(batch) = groups.remove(&Some(shape.uid)) {
+                self.shapes.extend(batch);
+            }
+            self.shapes.push(shape);
+        }
+        if let Some(batch) = groups.remove(&None) {
+            self.shapes.extend(batch);
+        }
+        if !groups.is_empty() {
+            bail!("a neighbouring shape disappeared during the edit");
         }
         self.sync()?;
         let uids: Vec<usize> = uids.into_iter().flatten().collect();

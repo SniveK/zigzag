@@ -84,15 +84,20 @@ pub fn outline(area: &[Polyline], bounds: Bounds, shape: Outline, margin_mm: f64
 /// `bounds` grown by `margin`, corners rounded to [`CORNER_MM`], but never
 /// more than the margin (a rounder corner would come inside it: square at
 /// none) nor than a small box takes, with a point every 0.2 mm along the
-/// arcs. `None` for a box with no area.
+/// arcs. `None` for empty bounds.
 fn rounded_box(bounds: Bounds, margin: f64) -> Option<Polyline> {
-    let (lo, hi) = (
-        bounds.min - P::new(margin, margin),
-        bounds.max + P::new(margin, margin),
-    );
-    if bounds.is_empty() || hi.x - lo.x <= 1e-9 || hi.y - lo.y <= 1e-9 {
+    if bounds.is_empty() {
         return None;
     }
+    // A straight run (or a single stitch) still has a physical width.
+    // Give a collapsed box room for the thread and its round end caps.
+    let margin = if bounds.width().min(bounds.height()) <= 1e-9 {
+        margin.max(LINE_MM / 2.0)
+    } else {
+        margin
+    };
+    let pad = P::new(margin, margin);
+    let (lo, hi) = (bounds.min - pad, bounds.max + pad);
     let r = CORNER_MM.min(margin).min((hi.x - lo.x) / 2.0).min((hi.y - lo.y) / 2.0);
     if r <= 1e-9 {
         return Some(vec![lo, P::new(hi.x, lo.y), hi, P::new(lo.x, hi.y)]);
@@ -339,8 +344,12 @@ fn on_paper(st: &Stitches, rings: &[Polyline], o: &TemplateOptions, paper: Paper
     let d = P::new(w / 2.0, h / 2.0) - e.center();
     marks.iter_mut().for_each(|m| shift(m, d));
     let (x, room) = (w / 2.0, w - 2.0 * PAPER_MARGIN_MM);
-    marks.push(caption(&o.header, x, PAPER_MARGIN_MM + 3.0, room));
-    marks.push(caption(&o.footer, x, h - PAPER_MARGIN_MM - 0.8, room));
+    if !o.header.trim().is_empty() {
+        marks.push(caption(&o.header, x, PAPER_MARGIN_MM + 3.0, room));
+    }
+    if !o.footer.trim().is_empty() {
+        marks.push(caption(&o.footer, x, h - PAPER_MARGIN_MM - 0.8, room));
+    }
     Some(Sheet { width_mm: w, height_mm: h, marks })
 }
 
@@ -958,8 +967,23 @@ mod tests {
     }
 
     #[test]
+    fn zero_margin_keeps_a_cut_line_and_empty_captions_are_omitted() {
+        let mut o = opts(Paper::A4, Outline::Rectangle);
+        o.margin_mm = 0.;
+        o.header.clear();
+        o.footer.clear();
+        for end in [(240., 0.), (0., 171.), (0., 0.)] {
+            let s = make(&design(vec![vec![(0., 0.), end]]), &o).unwrap();
+            assert!(s.marks.iter().any(|m| matches!(m, Mark::Line { closed: true, pts, .. }
+                if bbox(std::slice::from_ref(pts)).width() > 0. && bbox(std::slice::from_ref(pts)).height() > 0.)));
+            assert!(texts(&s).iter().all(|t| !t.3.is_empty()));
+            let pdf = String::from_utf8(pdf::write(&s)).unwrap();
+            assert!(!pdf.contains("NaN") && !pdf.contains("inf"));
+        }
+    }
+
+    #[test]
     fn a_lone_stitch_still_gets_a_sheet() {
-        // The rectangle has no area to draw; the cross and rulers stay.
         let d = design(vec![vec![(5.0, 5.0)]]);
         let s = make(&d, &opts(Paper::A4, Outline::Rectangle)).unwrap();
         inside_margin(&s);

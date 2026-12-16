@@ -2054,7 +2054,7 @@ fn root_settings(xml: &str) -> Settings {
         .unwrap_or_default()
 }
 
-fn xml_escape(s: &str) -> String {
+pub(crate) fn xml_escape(s: &str) -> String {
     // (Once through, and not at all for most: an embedded picture is tens
     // of megabytes with nothing in it to escape.)
     let Some(first) = s.find(['&', '"', '<', '>']) else {

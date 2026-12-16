@@ -1587,6 +1587,66 @@ mod tests {
         }
     }
 
+    fn single_vp3(weight: u8) -> (Vp3Thread, Vec<u8>) {
+        let t = Vp3Thread::new(&[2, 1, 237, 23, 31, 2, 0, 90, 10, 85, 163, 3, 1, 42, 7, weight]).unwrap();
+        let mut d = sample();
+        d.blocks.truncate(1);
+        d.blocks[0].runs = vec![Run {
+            trim_before: false,
+            pts: (0..20).map(|i| P::new(i as f64 * 10., 0.)).collect(),
+        }];
+        d.vp3_threads.insert(0, t.clone());
+        (t, more::write_vp3(&d).unwrap())
+    }
+
+    fn assert_vp3_records(doc: &crate::document::Document, expected: &[Vp3Thread]) {
+        let reopened = crate::document::Document::from_svg(&doc.to_svg().unwrap(), "t", None).unwrap();
+        for d in [doc, &reopened] {
+            let plan = d.plan();
+            let out = crate::formats::write_format_with(&plan, "vp3", &d.settings.export_options()).unwrap();
+            let file = read_stitch_file(&out, "vp3").unwrap();
+            assert_eq!(file.blocks.len(), expected.len());
+            for (block, record) in file.blocks.iter().zip(expected) {
+                assert_eq!(block.vp3.as_ref(), Some(record));
+            }
+        }
+    }
+
+    #[test]
+    fn vp3_placements_use_thread_identity_even_without_an_imported_stop() {
+        use crate::document::{Document, Placement};
+        let (a, first) = single_vp3(30);
+        let (b, second) = single_vp3(31);
+        let mut d = Document::empty();
+        for (k, bytes) in [&first, &second, &first].into_iter().enumerate() {
+            let ids = d.place_stitch_file(bytes, "vp3", "track", Placement::default()).unwrap();
+            d.transform(&ids, crate::geom::translation(P::new(0., k as f64 * 100.))).unwrap();
+            if k == 1 {
+                assert_vp3_records(&d, &[a.clone(), b.clone()]);
+            }
+        }
+        // The two matching records can still be grouped around the other thread.
+        assert_vp3_records(&d, &[a, b]);
+    }
+
+    #[test]
+    fn vp3_pieces_inherit_the_run_thread() {
+        use crate::document::{Document, Pathfinder, Placement};
+        let (t, data) = single_vp3(30);
+        let mut d = Document::empty();
+        let ids = d.place_stitch_file(&data, "vp3", "track", Placement::default()).unwrap();
+        let mut cut = d.clone();
+        let c = d.plan().bounds().center();
+        cut.knife(&ids, &[c - P::new(0., 100.), c + P::new(0., 100.)]).unwrap();
+        let r = d.erase_paths(&ids, &|p| (p.x - c.x).abs() < 10., 1.).unwrap();
+        d.run_pathfinder(&[r.objects], Pathfinder::Divide).unwrap();
+        for doc in [cut, d] {
+            assert_eq!(doc.shapes.len(), 2);
+            assert_eq!(doc.to_svg().unwrap().matches(VP3_ATTR).count(), 2);
+            assert_vp3_records(&doc, std::slice::from_ref(&t));
+        }
+    }
+
     #[test]
     fn vp3_repair_joins_only_identical_threads_and_reindexes_later_records() {
         use crate::formats::repair;

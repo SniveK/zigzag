@@ -44,9 +44,8 @@ const ASCII_WIDTHS: [u16; 95] = [
     556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, // 'p'..'~'
 ];
 
-/// Helvetica's advance width of `c` (thousandths of its size), as `literal`
-/// prints it: accented Latin-1 letters as wide as their base letter, and
-/// what WinAnsi can't print as the `?` it becomes.
+/// Helvetica's advance width in thousandths of an em. Reserve a full em
+/// for each character that will be drawn with a fallback font.
 fn char_width(c: char) -> u16 {
     let base = |s: &str| char_width(s.chars().next().unwrap_or('?'));
     match c {
@@ -66,6 +65,7 @@ fn char_width(c: char) -> u16 {
         'æ' => 889,
         'ç' | 'ý' | 'ÿ' => base("c"),
         'ì'..='ï' => base("i"),
+        _ if c > '\u{ff}' => 1000,
         _ => base("?"),
     }
 }
@@ -75,7 +75,42 @@ pub fn text_width_mm(text: &str, size_pt: f64) -> f64 {
     text.chars().map(|c| char_width(c) as f64).sum::<f64>() / 1000.0 * size_pt / PT
 }
 
-/// A string literal in WinAnsi (Latin-1 range; anything else becomes `?`).
+/// Shape the whole label together, preserving kerning, ligatures and
+/// bidirectional runs. Convert to outlines so the printer needs no fonts.
+fn outlines(text: &str, size_pt: f64) -> Option<Vec<Polyline>> {
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text id="label" font-family="Arial, DejaVu Sans, Liberation Sans, sans-serif" font-size="100" xml:space="preserve">{}</text></svg>"#,
+        crate::document::xml_escape(text),
+    );
+    let options = usvg::Options { fontdb: crate::svg::fontdb(), ..Default::default() };
+    let tree = usvg::Tree::from_str(&svg, &options).ok()?;
+    let usvg::Node::Text(label) = tree.node_by_id("label")? else { return None };
+    if label.layouted().iter().flat_map(|s| &s.positioned_glyphs).any(|g| g.id.0 == 0) {
+        return None;
+    }
+    let mut rings = Vec::new();
+    crate::svg::collect_glyphs(label.flattened(), &mut rings, &mut None);
+    let mut bounds = crate::geom::Bounds::empty();
+    for &p in rings.iter().flatten() {
+        bounds.add(p);
+    }
+    if rings.is_empty() || bounds.width() <= 0.0 {
+        return None;
+    }
+    // Respect the space budget used by the sheet layout.
+    let scale = (size_pt / (100.0 * crate::svg::PX_TO_UNITS * PT))
+        .min(text_width_mm(text, size_pt) / bounds.width());
+    for p in rings.iter_mut().flatten() {
+        *p = P::new((p.x - bounds.min.x) * scale, p.y * scale);
+    }
+    Some(rings)
+}
+
+fn latin(c: char) -> bool {
+    matches!(c, ' '..='~' | '\u{a0}'..='\u{ff}')
+}
+
+/// A string literal in the Latin-1 subset of WinAnsi.
 fn literal(text: &str) -> String {
     let mut s = String::from("(");
     for c in text.chars() {
@@ -135,7 +170,44 @@ pub fn write(sheet: &Sheet) -> Vec<u8> {
             }
             Mark::Text { at, size_pt, align, text } => {
                 let x = text_left_mm(*at, *size_pt, align, text);
-                let _ = writeln!(c, "0 g BT /F1 {size_pt:.2} Tf {} Td {} Tj ET", pt(&P::new(x, at.y)), literal(text));
+                if text.chars().all(latin) {
+                    let _ = writeln!(c, "0 g BT /F1 {size_pt:.2} Tf {} Td {} Tj ET", pt(&P::new(x, at.y)), literal(text));
+                    continue;
+                }
+                // Preserve the exact title for search and copy, including
+                // on machines without a font covering the requested script.
+                c.push_str("/Span << /ActualText <FEFF");
+                for unit in text.encode_utf16() {
+                    let _ = write!(c, "{unit:04X}");
+                }
+                c.push_str("> >> BDC\n");
+                if let Some(mut rings) = outlines(text, *size_pt) {
+                    let width = rings.iter().flatten().map(|p| p.x).fold(0.0, f64::max);
+                    let left = match align {
+                        Align::Left => at.x,
+                        Align::Center => at.x - width / 2.0,
+                        Align::Right => at.x - width,
+                    };
+                    let origin = P::new(left, at.y);
+                    let _ = writeln!(c, "0 g BT /F1 {size_pt:.2} Tf 3 Tr {} Td (.) Tj 0 Tr ET", pt(&origin));
+                    for ring in &mut rings {
+                        ring.iter_mut().for_each(|p| *p = *p + origin);
+                        c += &path(ring, true);
+                    }
+                    c.push_str("f\n");
+                } else {
+                    let mut visible = String::new();
+                    for ch in text.chars() {
+                        if latin(ch) {
+                            visible.push(ch);
+                        } else {
+                            let _ = write!(visible, "[U+{:04X}]", ch as u32);
+                        }
+                    }
+                    let size = size_pt * text_width_mm(text, 1.0) / text_width_mm(&visible, 1.0);
+                    let _ = writeln!(c, "0 g BT /F1 {size:.2} Tf {} Td {} Tj ET", pt(&P::new(x, at.y)), literal(&visible));
+                }
+                c.push_str("EMC\n");
             }
         }
     }
@@ -217,23 +289,34 @@ mod tests {
         let sh = Sheet {
             width_mm: 210.0,
             height_mm: 297.0,
-            marks: vec![Mark::Text { at: P::new(10.0, 10.0), size_pt: 10.0, align: Align::Left, text: "Camisa (Zo\u{eb})\\1 \u{2713}".into() }],
+            marks: vec![Mark::Text { at: P::new(10.0, 10.0), size_pt: 10.0, align: Align::Left, text: "Camisa (Zo\u{eb})\\1".into() }],
         };
         let s = text(&write(&sh));
-        assert!(s.contains(r"(Camisa \(Zo\353\)\\1 ?)"));
+        assert!(s.contains(r"(Camisa \(Zo\353\)\\1)"));
         assert!(s.contains("/Encoding /WinAnsiEncoding"));
     }
 
-    /// Widths are Helvetica's: "Il" is 0.278 + 0.222 of the size, an
-    /// accented letter is as wide as its base, and what prints as `?` is
-    /// as wide as `?`. So a centred line's middle is where it was set.
+    #[test]
+    fn non_latin_titles_keep_the_original_text_and_printable_marks() {
+        let mut sh = a4();
+        sh.marks.push(Mark::Text {
+            at: P::new(105.0, 15.0), size_pt: 10.0, align: Align::Center, text: "図案 & <>".into(),
+        });
+        let s = text(&write(&sh));
+        assert!(s.contains("/ActualText <FEFF56F36848002000260020003C003E>"));
+        assert!(s.contains("3 Tr") || s.contains("[U+56F3][U+6848]"));
+        assert!(!s.contains("??"));
+    }
+
+    /// Accented letters use the base width, and outlined characters
+    /// have room for a full em.
     #[test]
     fn text_widths_are_helvetica() {
         let mm = |em: f64| em * 10.0 / PT;
         assert!((text_width_mm("Il", 10.0) - mm(0.5)).abs() < 1e-9);
         assert_eq!(text_width_mm("é", 10.0), text_width_mm("e", 10.0));
         assert_eq!(text_width_mm("Ç", 10.0), text_width_mm("C", 10.0));
-        assert_eq!(text_width_mm("\u{2713}", 10.0), text_width_mm("?", 10.0));
+        assert_eq!(text_width_mm("\u{2713}", 10.0), mm(1.0));
         let t = "badge \u{b7} 46 \u{d7} 45 mm";
         let left = text_left_mm(P::new(100.0, 0.0), 9.0, &Align::Center, t);
         assert!((left + text_width_mm(t, 9.0) / 2.0 - 100.0).abs() < 1e-9);

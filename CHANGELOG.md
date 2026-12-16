@@ -2,13 +2,29 @@
 
 ## Unreleased
 
-- File › Print is a submenu: Worksheet… (⌘P) and Template…, a sheet
-  to place the hoop by: the design in its thread colors or as a grey
-  silhouette for black-and-white printers, its outline (a contour a
-  margin away from the stitches, or a rectangle), a cross at its center
-  and rulers as long as the design, on A4 or Letter, saved as a PDF to
-  print at actual size. Agents can make the same sheet by exporting as
-  template.
+## 0.1.25
+
+- **Font Explorer** compares stitched lettering side by side. BX fonts
+  start at their digitized height. The preview and **Use Font** follow
+  your edits, with a warning when the scale may affect stitch quality.
+- **Knife** and **Eraser** split satin columns across both rails and
+  keep the rungs with their sections. **Divide** separates the remaining
+  sections of a path in sewing order. Cutting preserves fine running
+  stitches and their thread information.
+- **VP3** import, editing, repair and export keep thread codes and
+  multishade records. Two placed files can share a display color and
+  still require a thread change. Cloud plans carry both thread records.
+- The machine list is alphabetical and includes the **Brother Innov-is
+  750E** with single-position hoops and PES export. Headless planning
+  uses the selected machine's hoop and limits. Studio and agent previews
+  share a thread width setting that leaves the stitches unchanged.
+- Windows file dialogs open over Studio. Move between open menus by
+  moving the pointer over their titles.
+- **File › Print** offers **Worksheet…** (⌘P) and **Template…**. Save
+  an A4 or Letter PDF with a contour or rectangle, a center cross and
+  rulers to check the scale. The black-and-white preview reuses its
+  silhouette on repaint. PDF titles use local font outlines for scripts
+  outside Latin-1. Agents can export the same template.
 - The font menu shows each font's name set in that font, so you can
   see what a font looks like before picking it. A symbol font, whose
   name it can't spell, shows a few of its glyphs beside the name.

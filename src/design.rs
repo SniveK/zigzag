@@ -670,6 +670,17 @@ pub struct PlanOptions {
     pub group_colors: bool,
 }
 
+/// An imported thread can have several shades. The original identity applies
+/// only while the shape still has its original display colour.
+type ThreadKey<'a> = ([u8; 3], Option<&'a crate::formats::read::Vp3Thread>);
+
+impl PlanOptions {
+    fn thread(&self, shape: &Shape) -> ThreadKey<'_> {
+        let record = self.vp3_threads.get(&shape.id).filter(|t| t.color() == shape.color);
+        (shape.color, record)
+    }
+}
+
 impl Default for PlanOptions {
     fn default() -> Self {
         PlanOptions {
@@ -4141,9 +4152,9 @@ fn satin_column(s: &Shape) -> Option<(&Vec<(Polyline, bool)>, f64)> {
     }
 }
 
-fn joined_satin(shapes: &[Shape], order: &[usize], pos: usize) -> Option<(Vec<usize>, Shape)> {
+fn joined_satin(shapes: &[Shape], order: &[usize], pos: usize, opt: &PlanOptions) -> Option<(Vec<usize>, Shape)> {
     let column = satin_column;
-    let members = joined_members(shapes, order, pos)?;
+    let members = joined_members(shapes, order, pos, opt)?;
     let first = &shapes[*members.first()?];
     let (_, width) = column(first)?;
     let last = &shapes[*members.last()?];
@@ -4171,7 +4182,7 @@ fn joined_satin(shapes: &[Shape], order: &[usize], pos: usize) -> Option<(Vec<us
 
 /// The shapes from `pos` in `order` that [`joined_satin`] sews as one
 /// satin (two or more), while they're listed one after another.
-fn joined_members(shapes: &[Shape], order: &[usize], pos: usize) -> Option<Vec<usize>> {
+fn joined_members(shapes: &[Shape], order: &[usize], pos: usize, opt: &PlanOptions) -> Option<Vec<usize>> {
     let column = satin_column;
     let first = &shapes[*order.get(pos)?];
     // (One whose stitches were edited by hand is sewn as they are, alone.)
@@ -4199,7 +4210,7 @@ fn joined_members(shapes: &[Shape], order: &[usize], pos: usize) -> Option<Vec<u
             || s.stitches.is_some()
             || (!members.is_empty() && s.params.trim_before == Some(true))
             || s.groups != first.groups
-            || s.color != first.color
+            || opt.thread(s) != opt.thread(first)
             || settings_of(s) != settings
         {
             break;
@@ -4217,10 +4228,10 @@ fn sew_order(shapes: &[Shape], opt: &PlanOptions, keys: &[u64], layered: &mut La
     if !opt.hat_order {
         let mut order: Vec<usize> = (0..n).collect();
         if opt.group_colors {
-            order = fewest_changes(shapes, &order, keys, layered);
+            order = fewest_changes(shapes, &order, keys, layered, opt);
         }
         if opt.short_travel {
-            shorten_travel(shapes, &mut order);
+            shorten_travel(shapes, &mut order, opt);
         }
         return order;
     }
@@ -4254,14 +4265,14 @@ fn sew_order(shapes: &[Shape], opt: &PlanOptions, keys: &[u64], layered: &mut La
         .collect();
     let mut done = vec![false; n];
     let mut order = Vec::with_capacity(n);
-    let mut color: Option<[u8; 3]> = None;
+    let mut color: Option<ThreadKey<'_>> = None;
     while order.len() < n {
         let pick = (0..n)
             .filter(|&j| !done[j] && deps[j].iter().all(|&i| done[i]))
             .min_by(|&a, &b| {
                 let key = |j: usize| {
                     let c = bounds[j].center();
-                    let change = (color.is_some() && Some(shapes[j].color) != color) as u8;
+                    let change = (color.is_some() && Some(opt.thread(&shapes[j])) != color) as u8;
                     (change, (c.x - center_x).abs() + 0.5 * (bottom - c.y))
                 };
                 let (ka, kb) = (key(a), key(b));
@@ -4269,7 +4280,7 @@ fn sew_order(shapes: &[Shape], opt: &PlanOptions, keys: &[u64], layered: &mut La
             })
             .expect("dependencies only point backwards, so something is always available");
         done[pick] = true;
-        color = Some(shapes[pick].color);
+        color = Some(opt.thread(&shapes[pick]));
         order.push(pick);
     }
     order
@@ -4550,7 +4561,7 @@ const TOUR_MAX: usize = 300;
 /// neighbours, is turned off or has no geometry stays where it is and
 /// ends the stretch. Traced artwork lists a color's small pieces in the
 /// tracer's order, which jumps between them.
-fn shorten_travel(shapes: &[Shape], order: &mut [usize]) {
+fn shorten_travel(shapes: &[Shape], order: &mut [usize], opt: &PlanOptions) {
     let bounds: Vec<Bounds> = shapes
         .iter()
         .map(|s| geometry_bounds(s))
@@ -4580,7 +4591,7 @@ fn shorten_travel(shapes: &[Shape], order: &mut [usize]) {
         if movable(order[at]) {
             while end < order.len()
                 && movable(order[end])
-                && shapes[order[end]].color == shapes[order[at]].color
+                && opt.thread(&shapes[order[end]]) == opt.thread(&shapes[order[at]])
             {
                 end += 1;
             }
@@ -5263,7 +5274,7 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
             continue;
         }
         let start_pos = pos;
-        let (members, joined) = match joined_satin(shapes, &order, pos) {
+        let (members, joined) = match joined_satin(shapes, &order, pos, opt) {
             Some((members, shape)) => (members, Some(shape)),
             None => (vec![si], None),
         };
@@ -5472,7 +5483,14 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
         if sr.groups.iter().all(|g| g.is_empty()) {
             continue;
         }
+        // Two separately placed files have no shared import-time stop.
+        // Split before routing so no travel stitch joins distinct threads.
+        let changed_thread = !opt.vp3_threads.is_empty()
+            && design.block_shapes.last().and_then(|v| v.first()).is_some_and(|&prev| {
+                opt.thread(&shapes[prev]).1 != opt.thread(shape).1
+            });
         if design.blocks.last().is_none_or(|b| b.color != shape.color)
+            || changed_thread
             || (stop_next && design.blocks.last().is_some_and(|b| !b.runs.is_empty()))
         {
             design.blocks.push(Block {
@@ -5499,7 +5517,7 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
         let next_reach: Option<(Cover, Vec<P>)> = next_at
             .map(|k| order[k])
             .filter(|&j| {
-                shapes[j].color == shape.color
+                opt.thread(&shapes[j]) == opt.thread(shape)
                     && sr.colors.is_empty()
                     && sr.stops.is_empty()
                     && shapes[j].params.trim_before != Some(true)
@@ -7235,7 +7253,7 @@ fn plan_shown(name: &str, shapes: &[Shape], opt: &PlanOptions, cache: &mut PlanC
     // Recolouring or mixing different threads in a block makes the
     // original record ambiguous. Fall back to a plain thread then.
     if !opt.vp3_threads.is_empty() {
-        let thread = |i: &usize| opt.vp3_threads.get(&shapes[*i].id);
+        let thread = |i: &usize| opt.thread(&shapes[*i]).1;
         for (bi, indices) in design.block_shapes.iter().enumerate() {
             if let Some(t) = indices.first().and_then(thread)
                 && t.color() == design.blocks[bi].color
@@ -9433,7 +9451,7 @@ fn extend_run(run: &mut Polyline, pts: impl IntoIterator<Item = P>, min: f64) ->
 pub fn grouped_by_color(shapes: &[Shape]) -> Vec<usize> {
     let order: Vec<usize> = (0..shapes.len()).collect();
     let keys: Vec<u64> = shapes.iter().map(|s| layer_key(s, geometry_key(&s.geometry))).collect();
-    fewest_changes(shapes, &order, &keys, &mut Layered::default())
+    fewest_changes(shapes, &order, &keys, &mut Layered::default(), &PlanOptions::default())
 }
 
 /// An object's key in [`Layered`]: its geometry's (`geo`) and how far its
@@ -9472,7 +9490,9 @@ pub(crate) struct Layered(HashMap<(u64, u64), bool>);
 /// by hand) or a machine stop. Otherwise the next object sewn is the first
 /// listed that's free in the thread already in the needle, else the first
 /// listed that's free: of one thread, objects keep their listed order.
-fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut Layered) -> Vec<usize> {
+fn fewest_changes(
+    shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut Layered, opt: &PlanOptions,
+) -> Vec<usize> {
     let m = order.len();
     if m < 3 {
         return order.to_vec();
@@ -9484,14 +9504,16 @@ fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut
     let pinned = |k: usize| sewn(k) && (at(k).params.keep == Some(true) || at(k).params.stop == Some(true));
     // The thread on the machine after object `k`: a multicolor satin ends
     // on its last; a Tartan's last stripe isn't known here.
+    let threads: Vec<_> = order.iter().map(|&i| opt.thread(&shapes[i])).collect();
+    let thread = |k: usize| threads[k];
     let ends_on = |k: usize| {
         let p = &at(k).params;
         if p.kind == Some(Kind::Tartan) {
             None
         } else if let Some(colors) = p.colors.as_ref().filter(|c| c.len() >= 2) {
-            colors.last().copied()
+            colors.last().map(|&c| (c, None))
         } else {
-            Some(at(k).color)
+            Some(thread(k))
         }
     };
     // Only where two threads meet can the order matter: an object of one
@@ -9513,7 +9535,7 @@ fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut
             if bounds[y].min.x > bounds[x].max.x + LAYERED {
                 break;
             }
-            if at(x).color == at(y).color || box_gap(&bounds[x], &bounds[y]) > LAYERED {
+            if thread(x) == thread(y) || box_gap(&bounds[x], &bounds[y]) > LAYERED {
                 continue;
             }
             let (kx, ky) = (keys[order[x]], keys[order[y]]);
@@ -9543,7 +9565,7 @@ fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut
     }
     // Same thread: listed order. A pinned object: everything listed before
     // it, before; everything after, after.
-    let mut last_of: Vec<([u8; 3], usize)> = Vec::new();
+    let mut last_of: Vec<(ThreadKey<'_>, usize)> = Vec::new();
     let mut last_pin: Option<usize> = None;
     for k in 0..m {
         if let Some(p) = last_pin {
@@ -9557,14 +9579,14 @@ fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut
             }
             last_pin = Some(k);
         }
-        match last_of.iter_mut().find(|(c, _)| *c == at(k).color) {
+        match last_of.iter_mut().find(|(c, _)| *c == thread(k)) {
             Some(l) => {
                 if !pinned(k) && last_pin != Some(l.1) {
                     link(l.1, k, &mut after, &mut indeg);
                 }
                 l.1 = k;
             }
-            None => last_of.push((at(k).color, k)),
+            None => last_of.push((thread(k), k)),
         }
     }
     // What this plan measured, and nothing older.
@@ -9579,7 +9601,7 @@ fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut
     let mut unit: Vec<usize> = (0..m).collect();
     let mut k = 0;
     while k < m {
-        let stretch = |from: usize| joined_members(shapes, order, from).map_or(1, |members| members.len());
+        let stretch = |from: usize| joined_members(shapes, order, from, opt).map_or(1, |members| members.len());
         let mut end = k + stretch(k);
         while end < m
             && (k..end).rev().find(|&x| sewn(x)).is_some_and(|x| at(x).params.join.is_some())
@@ -9603,12 +9625,12 @@ fn fewest_changes(shapes: &[Shape], order: &[usize], keys: &[u64], layered: &mut
     let mut ready: std::collections::BTreeSet<usize> =
         (0..m).filter(|&k| unit[k] == k && waits[k] == 0).collect();
     let mut out = Vec::with_capacity(m);
-    let mut color: Option<[u8; 3]> = None;
+    let mut color: Option<ThreadKey<'_>> = None;
     while let Some(&first) = ready.iter().next() {
         let pick = ready
             .iter()
             .copied()
-            .find(|&k| Some(at(k).color) == color)
+            .find(|&k| Some(thread(k)) == color)
             .unwrap_or(first);
         ready.remove(&pick);
         let mut x = pick;
@@ -11381,7 +11403,7 @@ mod tests {
         let mut a = column(0.0);
         let mut b = column(20.0);
         a.params.trim_before = Some(true);
-        let (_, joined) = joined_satin(&[a.clone(), b.clone()], &[0, 1], 0).unwrap();
+        let (_, joined) = joined_satin(&[a.clone(), b.clone()], &[0, 1], 0, &PlanOptions::default()).unwrap();
         assert_eq!(joined.params.trim_before, Some(true));
         assert_eq!(
             plan("p", &[a.clone(), b.clone()], &PlanOptions::default()).trim_count(),
@@ -11394,7 +11416,7 @@ mod tests {
         );
         b.params.trim_before = Some(true);
         assert!(
-            joined_satin(&[a, b], &[0, 1], 0).is_none(),
+            joined_satin(&[a, b], &[0, 1], 0, &PlanOptions::default()).is_none(),
             "an explicit boundary splits the join"
         );
     }
@@ -11497,7 +11519,7 @@ mod tests {
         // Run to the next, said of the last column: the two columns are
         // sewn as one satin still, and that satin runs on.
         b.params.join = Some(Join::Run);
-        let (members, joined) = joined_satin(&[a.clone(), b.clone()], &[0, 1], 0).unwrap();
+        let (members, joined) = joined_satin(&[a.clone(), b.clone()], &[0, 1], 0, &PlanOptions::default()).unwrap();
         assert_eq!((members.len(), joined.params.join), (2, Some(Join::Run)));
         assert_eq!(plan("p", &[a, b, far], &opt).trim_count(), 0);
     }
@@ -12086,12 +12108,12 @@ mod tests {
         let far = shape(rect(-900.0, 0.0, 100.0, 100.0), Kind::Fill, red);
         let under = shape(rect(300.0, 0.0, 200.0, 100.0), Kind::Fill, blue);
         let shapes = [far, under, column(100.0), column(350.0)];
-        assert!(joined_satin(&shapes, &[0, 1, 2, 3], 2).is_some());
+        assert!(joined_satin(&shapes, &[0, 1, 2, 3], 2, &PlanOptions::default()).is_some());
         let order = grouped_by_color(&shapes);
         let at = |i: usize| order.iter().position(|&x| x == i).unwrap();
         assert_eq!(at(3), at(2) + 1, "{order:?}");
         assert!(at(1) < at(3), "the column over the fill is still sewn after it: {order:?}");
-        assert!(joined_satin(&shapes, &order, at(2)).is_some());
+        assert!(joined_satin(&shapes, &order, at(2), &PlanOptions::default()).is_some());
 
         // Red joined by a run to the blue listed after it (no join is
         // sewn between threads), then red far away: the far one isn't
@@ -13220,7 +13242,7 @@ mod tests {
                 vec![P::new(-100.0, 20.0), P::new(100.0, 20.0)],
             ),
         ];
-        let (_, plus) = joined_satin(&shapes, &[0, 1], 0).expect("one satin");
+        let (_, plus) = joined_satin(&shapes, &[0, 1], 0, &PlanOptions::default()).expect("one satin");
         for cover in [coverage(&plus), Kept::default().coverage(&plus)] {
             let (rings, rule) = cover.expect("a satin covers");
             assert!(

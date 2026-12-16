@@ -280,7 +280,8 @@ impl Workspace {
                 let near = near_trail(trail, ERASE_REACH / px);
                 let min_len = 2.0 / px;
                 self.structural_keeping_redo(ed, |d| {
-                    let erased = d.erase_paths(&idx, &near, min_len)?;
+                    let band = crate::boolean::brush_area(trail, 2.0 * ERASE_REACH / px);
+                    let erased = d.erase_paths_in(&idx, &band, &near, min_len)?;
                     result = (erased.changed, erased.gone);
                     uids = erased.objects.iter().map(|&i| d.shapes[i].uid).collect();
                     Ok(())

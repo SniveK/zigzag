@@ -34,10 +34,45 @@ fn color(rgb: [u8; 3]) -> String {
     format!("{r:.3} {g:.3} {b:.3}")
 }
 
-/// Approximate text width in mm (Helvetica's digits and capitals run a little
-/// over half its size per character).
+/// Helvetica's advance widths (thousandths of its size) for ' '..='~'.
+const ASCII_WIDTHS: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, // ' '..'/'
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, // '0'..'?'
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, // '@'..'O'
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, // 'P'..'_'
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, // '`'..'o'
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, // 'p'..'~'
+];
+
+/// Helvetica's advance width of `c` (thousandths of its size), as `literal`
+/// prints it: accented Latin-1 letters as wide as their base letter, and
+/// what WinAnsi can't print as the `?` it becomes.
+fn char_width(c: char) -> u16 {
+    let base = |s: &str| char_width(s.chars().next().unwrap_or('?'));
+    match c {
+        ' '..='~' => ASCII_WIDTHS[c as usize - 32],
+        '\u{a0}' => 278,
+        '\u{b7}' => 278,
+        '\u{b0}' => 400,
+        '\u{d7}' | '\u{f7}' => 584,
+        'À'..='Å' | 'Ý' | 'Þ' => base("A"),
+        'Æ' => 1000,
+        'Ç' | 'Ð' | 'Ñ' | 'Ù'..='Ü' => base("C"),
+        'È'..='Ë' => base("E"),
+        'Ì'..='Ï' => base("I"),
+        'Ò'..='Ö' | 'Ø' => base("O"),
+        'ß' | 'ø' => 611,
+        'à'..='å' | 'è'..='ë' | 'ð' | 'ñ' | 'ò'..='ö' | 'ù'..='ü' | 'þ' => base("a"),
+        'æ' => 889,
+        'ç' | 'ý' | 'ÿ' => base("c"),
+        'ì'..='ï' => base("i"),
+        _ => base("?"),
+    }
+}
+
+/// Text width in mm, from Helvetica's own widths.
 pub fn text_width_mm(text: &str, size_pt: f64) -> f64 {
-    text.chars().count() as f64 * 0.56 * size_pt / PT
+    text.chars().map(|c| char_width(c) as f64).sum::<f64>() / 1000.0 * size_pt / PT
 }
 
 /// A string literal in WinAnsi (Latin-1 range; anything else becomes `?`).
@@ -187,6 +222,24 @@ mod tests {
         let s = text(&write(&sh));
         assert!(s.contains(r"(Camisa \(Zo\353\)\\1 ?)"));
         assert!(s.contains("/Encoding /WinAnsiEncoding"));
+    }
+
+    /// Widths are Helvetica's: "Il" is 0.278 + 0.222 of the size, an
+    /// accented letter is as wide as its base, and what prints as `?` is
+    /// as wide as `?`. So a centred line's middle is where it was set.
+    #[test]
+    fn text_widths_are_helvetica() {
+        let mm = |em: f64| em * 10.0 / PT;
+        assert!((text_width_mm("Il", 10.0) - mm(0.5)).abs() < 1e-9);
+        assert_eq!(text_width_mm("é", 10.0), text_width_mm("e", 10.0));
+        assert_eq!(text_width_mm("Ç", 10.0), text_width_mm("C", 10.0));
+        assert_eq!(text_width_mm("\u{2713}", 10.0), text_width_mm("?", 10.0));
+        let t = "badge \u{b7} 46 \u{d7} 45 mm";
+        let left = text_left_mm(P::new(100.0, 0.0), 9.0, &Align::Center, t);
+        assert!((left + text_width_mm(t, 9.0) / 2.0 - 100.0).abs() < 1e-9);
+        // Lowercase runs narrower than the old half-a-size-per-letter guess.
+        let foot = "Print at actual size (100%). Check the scale on the rulers.";
+        assert!(text_width_mm(foot, 9.0) < foot.chars().count() as f64 * 0.5 * 9.0 / PT);
     }
 
     #[test]

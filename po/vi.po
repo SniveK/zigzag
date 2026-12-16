@@ -2301,8 +2301,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "Bỏ phần giao: giữ chỗ có số lẻ hình chồng lên nhau"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "Chia: mỗi phần do các hình cắt nhau tạo ra thành một hình riêng (đường nét đang chọn cũng cắt, và được giữ lại)"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "Chia các hình chồng lên nhau hoặc tách các đoạn của đường dẫn đã cắt"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2977,8 +2977,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "Khử bao nhiêu độ run của tay"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "Vẽ nhát cắt xuyên qua một hình phủ · Alt để cắt thẳng (Shift: bước 45°)"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "Cắt ngang một hình, đường hở hoặc cột satin · Alt để cắt thẳng (Shift: bước 45°)"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3032,8 +3032,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "Nhấp vào viền của đường nét để cắt tại đó."
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "Nhấp vào đường nét để cắt đôi, hoặc vào viền của hình để mở ra tại đó"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "Nhấp vào đường hoặc cạnh cột satin để cắt đôi, hoặc nhấp vào đường viền của hình để mở tại đó"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

@@ -2312,8 +2312,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "Escludi: dove se ne sovrappone un numero dispari"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "Dividi: una forma per ogni parte in cui si tagliano a vicenda (anche le linee selezionate tagliano, e restano)"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "Dividi le forme sovrapposte o separa i tratti di un tracciato tagliato"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2995,8 +2995,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "Quanto tremolio della mano viene eliminato"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "Traccia un taglio attraverso una forma piena · Alt per un taglio dritto (Maiusc: passi di 45°)"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "Taglia trasversalmente una forma, una linea aperta o una colonna a punto piatto · Alt per un taglio dritto (Maiusc: passi di 45°)"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3053,8 +3053,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "Fai clic sul contorno di un tracciato per tagliarlo lì."
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "Fai clic su una linea per tagliarla in due, o sul contorno di una forma per aprirla lì"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "Fai clic su una linea o sul bordo di una colonna a punto piatto per dividerla in due, o sul contorno di una forma per aprirlo in quel punto"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

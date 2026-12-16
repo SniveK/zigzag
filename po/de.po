@@ -2310,8 +2310,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "Schnittmenge entfernen: wo sich eine ungerade Anzahl überlappt"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "Unterteilen: eine Form aus jedem Teil, in den sie sich gegenseitig schneiden (ausgewählte Linien schneiden mit und bleiben)"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "Überlappende Formen unterteilen oder die Abschnitte eines geschnittenen Pfads trennen"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2993,8 +2993,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "Wie viel vom Zittern der Hand herausgenommen wird"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "Zeichne einen Schnitt quer durch eine gefüllte Form · Alt für einen geraden Schnitt (Umschalt: 45°-Schritte)"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "Schneide quer durch eine Form, eine offene Linie oder eine Satinsäule · Alt für einen geraden Schnitt (Umschalt: 45°-Schritte)"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3051,8 +3051,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "Klicke auf den Umriss eines Pfads, um ihn dort zu schneiden."
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "Klicke auf eine Linie, um sie zu teilen, oder auf den Umriss einer Form, um sie dort zu öffnen"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "Klicke zum Teilen auf eine Linie oder den Rand einer Satinsäule oder zum Öffnen auf den Umriss einer Form"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

@@ -2312,8 +2312,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "Uitsluiten: waar een oneven aantal van ze overlapt"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "Verdelen: een vorm van elk deel waarin ze elkaar snijden (geselecteerde lijnen snijden ook mee en blijven bestaan)"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "Verdeel overlappende vormen of splits de delen van een doorgesneden pad"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2995,8 +2995,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "Hoeveel van het trillen van de hand wordt weggehaald"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "Trek een snede dwars door een gevulde vorm · Alt voor een rechte snede (Shift: stappen van 45°)"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "Snijd dwars door een vorm, open lijn of satijnkolom · Alt voor een rechte snede (Shift: stappen van 45°)"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3053,8 +3053,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "Klik op de omtrek van een pad om het daar te knippen."
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "Klik op een lijn om die in tweeën te knippen, of op de omtrek van een vorm om die daar te openen"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "Klik op een lijn of de rand van een satijnkolom om deze in tweeën te delen, of op de omtrek van een vorm om die daar te openen"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

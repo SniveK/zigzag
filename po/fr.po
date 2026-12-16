@@ -2312,8 +2312,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "Exclure : là où un nombre impair d’entre elles se chevauchent"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "Diviser : une forme pour chaque partie découpée par les autres (les lignes sélectionnées découpent aussi, et restent)"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "Divisez les formes superposées ou séparez les tronçons d’un tracé coupé"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2995,8 +2995,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "Quelle part du tremblement de la main est supprimée"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "Tracez une coupe en travers d’une forme remplie · Alt pour une coupe droite (Maj : par pas de 45°)"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "Tracez une coupe en travers d’une forme, d’une ligne ouverte ou d’une colonne satin · Alt pour une coupe droite (Maj : par pas de 45°)"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3053,8 +3053,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "Cliquez sur le contour d’un tracé pour le couper à cet endroit."
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "Cliquez sur une ligne pour la couper en deux, ou sur le contour d’une forme pour l’ouvrir à cet endroit"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "Cliquez sur une ligne ou le bord d’une colonne satin pour la couper en deux, ou sur le contour d’une forme pour l’ouvrir à cet endroit"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

@@ -2301,8 +2301,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "差集：保留奇数个重叠的地方"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "分割：按彼此切开的每个部分生成形状（选中的线条也会参与切割，并保留）"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "分割重叠的形状，或分离切开后路径的各个部分"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2977,8 +2977,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "去除多少手抖"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "在填充形状上横向画一道切口 · Alt 画直线切口（Shift：45° 步进）"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "横切形状、开放线条或缎纹柱 · Alt 画直线切口（Shift：45° 步进）"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3032,8 +3032,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "点按路径的轮廓即在该处剪开。"
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "点按线条将其一分为二，或点按形状的轮廓在该处打开"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "单击线条或缎纹柱的边缘将其切成两段，或单击形状轮廓在该处将其断开"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

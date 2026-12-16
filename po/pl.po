@@ -2323,8 +2323,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "Wyklucz: tam, gdzie nakłada się nieparzysta liczba kształtów"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "Podziel: osobny kształt z każdej części, na które się nawzajem tną (zaznaczone linie też tną i zostają)"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "Podziel nakładające się kształty lub rozdziel odcinki przeciętej ścieżki"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -3013,8 +3013,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "Ile drżenia ręki zostanie usunięte"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "Narysuj cięcie przez cały wypełniony kształt · Alt: cięcie proste (Shift: co 45°)"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "Przetnij w poprzek kształt, otwartą linię lub kolumnę satynową · Alt: cięcie proste (Shift: co 45°)"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3074,8 +3074,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "Kliknij kontur ścieżki, aby przeciąć ją w tym miejscu."
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "Kliknij linię, aby przeciąć ją na dwie, albo kontur kształtu, aby go tam otworzyć"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "Kliknij linię lub krawędź kolumny satynowej, aby podzielić ją na dwie części, albo obrys kształtu, aby go tam otworzyć"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

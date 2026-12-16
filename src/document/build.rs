@@ -610,7 +610,7 @@ impl Document {
         }
     }
 
-    /// The Knife: cut the filled shapes among `indices` along `cut`, a
+    /// The Knife: cut fills, open lines and satin columns along `cut`, a
     /// line drawn across them (design units). A shape the line parts is
     /// replaced by its pieces, each sewn as it was; one the line only
     /// enters, or misses, is left as it is. (Of a shape in several parts,
@@ -622,15 +622,40 @@ impl Document {
         }
         let uids: Vec<usize> = indices
             .iter()
-            .filter(|&&i| self.builds(i))
+            .filter(|&&i| {
+                self.builds(i)
+                    || self.shapes.get(i).is_some_and(|s| {
+                        s.part == Part::Stroke && !s.outline && self.lettering(i).is_none()
+                    })
+            })
             .map(|&i| self.shapes[i].uid)
             .collect();
         self.sync()?;
         let line = [cut.to_vec()];
+        let (lo, hi) = extent(&line);
+        let pad = P::new(1., 1.); // allow for the flattened stroke's tolerance
+        let mut paths = None;
         let mut made = Vec::new();
         let mut gone = Vec::new();
         let on_cut = |p: P| cut.windows(2).any(|w| off_segment(p, w[0], w[1]) <= SAME);
         for i in self.uid_indices(&uids) {
+            if self.shapes[i].part == Part::Stroke {
+                // Skip strokes whose bounds miss the drag, even when
+                // nothing is selected and the entire design is in scope.
+                let bounds = crate::svg::shapes_bounds(std::slice::from_ref(&self.shapes[i]));
+                if !meet((lo - pad, hi + pad), (bounds.min, bounds.max)) {
+                    continue;
+                }
+                let paths = paths.get_or_insert_with(|| self.all_edit_paths());
+                if let Some(path) = &paths[i] {
+                    let pieces = self.knife_stroke(i, path, cut);
+                    if !pieces.is_empty() {
+                        made.extend(pieces);
+                        gone.push(i);
+                    }
+                }
+                continue;
+            }
             let (rings, rule) = self.area(i);
             let whole = boolean::parts(&rings, rule);
             let pieces: Vec<Vec<Polyline>> = boolean::slice(&rings, rule, &line);
@@ -642,8 +667,7 @@ impl Document {
             // pieces, the size it was) stay one piece together.
             let size = |p: &[Polyline]| (area_of(p), p.len());
             let mut uncut: Vec<(f64, usize)> = whole.iter().map(|p| size(p)).collect();
-            let (mut together, mut apart): (Vec<Polyline>, Vec<Vec<Polyline>>) =
-                (Vec::new(), Vec::new());
+            let (mut together, mut apart): (Vec<Polyline>, Vec<Vec<Polyline>>) = (Vec::new(), Vec::new());
             for piece in pieces {
                 let (a, n) = size(&piece);
                 match uncut
@@ -664,8 +688,7 @@ impl Document {
             if !together.is_empty() {
                 apart.push(together);
             }
-            let (color, params, name) =
-                (self.shapes[i].color, self.made_params(i), self.name_of(i));
+            let (color, params, name) = (self.shapes[i].color, self.made_params(i), self.name_of(i));
             let mut corners = self.corners_of(i);
             let before = made.len();
             for piece in apart {
@@ -680,21 +703,29 @@ impl Document {
                 }
                 let path = fit(&piece, &corners);
                 if !path.is_empty() {
-                    made.push((path, i, color, params.clone(), name.clone()));
+                    made.push(Made {
+                        path,
+                        beside: i,
+                        color,
+                        params: params.clone(),
+                        name: name.clone(),
+                        keep: None,
+                        line: None,
+                    });
                 }
             }
             if made.len() - before >= 2 {
                 // (A trim or a stop after the shape comes after the last
                 // of its pieces.)
                 let own = &self.shapes[i].params;
-                made[before].3.trim_before = own.trim_before;
+                made[before].params.trim_before = own.trim_before;
                 // (And a way drawn to the shape is the way to the first
                 // of them: the rest are come to from the piece before.)
                 for m in &mut made[before + 1..] {
-                    m.3.via = None;
+                    m.params.via = None;
                 }
                 if let Some(last) = made.last_mut() {
-                    (last.3.trim, last.3.stop, last.3.join) = (own.trim, own.stop, own.join);
+                    (last.params.trim, last.params.stop, last.params.join) = (own.trim, own.stop, own.join);
                 }
                 gone.push(i);
             } else {
@@ -702,11 +733,11 @@ impl Document {
             }
         }
         if made.is_empty() {
-            bail!("the cut has to go right across a filled shape");
+            bail!("draw the cut across a shape, an open path or both edges of a satin column");
         }
         // (With their outlines: those ran round the shapes as they were.)
         let gone = self.with_outlines(&gone);
-        self.insert_shapes(made, &gone)
+        self.insert_made(made, &gone)
     }
 
     /// The fills a Blob Brush stroke of `color` covering `region` joins,

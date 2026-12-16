@@ -2301,8 +2301,8 @@ msgid "Exclude: where an odd number of them overlap"
 msgstr "中マド：奇数個が重なる部分"
 
 #: src/document/pathfinder.rs
-msgid "Divide: a shape of every part they cut each other into (lines selected cut them too, and stay)"
-msgstr "分割：互いに切り分けた各部分をシェイプに（選択した線も切り分けに使われ、残ります）"
+msgid "Divide overlapping shapes or separate the sections of a cut path"
+msgstr "重なるシェイプを分割、または切断したパスの各部分を分離"
 
 #: src/document/pathfinder.rs
 msgid "Trim: cut away what's hidden under shapes sewn later"
@@ -2977,8 +2977,8 @@ msgid "How much of the hand's wobble is taken out"
 msgstr "手ぶれをどれだけ取り除くか"
 
 #: src/editor/tools/build_tools.rs
-msgid "Draw a cut right across a filled shape · Alt for a straight cut (Shift: 45° steps)"
-msgstr "塗りつぶしたシェイプを横切って切り線を描く · Alt で直線（Shift：45° 単位）"
+msgid "Cut across a shape, open line or satin column · Alt for a straight cut (Shift: 45° steps)"
+msgstr "シェイプ、開いた線、サテンコラムを横切って切り線を描く · Alt で直線（Shift：45° 単位）"
 
 #: src/editor/tools/build_tools.rs
 msgid "Draw a cut right across the selected shapes · Alt for a straight cut (Shift: 45° steps)"
@@ -3032,8 +3032,8 @@ msgid "Click on a path's outline to cut it there."
 msgstr "パスの輪郭をクリックすると、そこで切ります。"
 
 #: src/editor/tools/build_tools.rs
-msgid "Click a line to cut it in two, or a shape's outline to open it there"
-msgstr "線をクリックで 2 つに、シェイプの輪郭をクリックでそこを開きます"
+msgid "Click a line or satin rail to cut it in two, or a shape's outline to open it there"
+msgstr "線またはサテンコラムの端をクリックして二分割、シェイプの輪郭をクリックしてその位置で開く"
 
 #: src/editor/tools/build_tools.rs
 msgid "Opened the outline there: it starts and ends at the cut."

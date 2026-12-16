@@ -15,14 +15,18 @@
 //!   the Path Eraser, `pathtools::erase_near`). A shape the rubbing parts
 //!   becomes one object for each piece, as the Knife leaves it; one it only
 //!   nibbles stays the object it was.
+//! - A cut through an open satin column parts both rails together. Each
+//!   piece keeps the rungs crossing it and can be edited on its own.
 
 use super::Document;
 use super::build::{Made, SAME, SLIVER, area_of, extent, fit, meet, off_segment, op, parts_kept, slight, touches};
-use crate::bezier::{self, BezPath, SubPath};
+use crate::bezier::{self, BezPath, Measured, SubPath};
 use crate::boolean::{self, PathOp};
-use crate::geom::{FillRule, P, Polyline, affine_inv};
-use crate::params::Params;
-use crate::svg::Part;
+use crate::geom::{FillRule, P, Polyline, affine_inv, polyline_length};
+use crate::params::{Kind, Params};
+use crate::pathtools;
+use crate::stitch::satin;
+use crate::svg::{Geometry, Part, Shape};
 use anyhow::{Context, Result, anyhow, bail};
 use std::collections::{HashMap, HashSet};
 
@@ -76,7 +80,230 @@ fn second_piece(p: &Params) -> Params {
     }
 }
 
+/// The two sides of a drawn column are one object. A broken rail in a
+/// single path would make its two halves the new pair of rails.
+fn column_indices(s: &Shape) -> Option<(usize, usize)> {
+    let Geometry::Stroke { lines, .. } = &s.geometry else {
+        return None;
+    };
+    if s.part != Part::Stroke || s.outline || s.params.kind != Some(Kind::Satin) {
+        return None;
+    }
+    s.params
+        .satin_rails()
+        .or_else(|| satin::rails_of_subpaths(lines, None))
+}
+
+struct Column<'a> {
+    a: &'a SubPath,
+    b: SubPath,
+    indices: (usize, usize),
+    rails: satin::Rails,
+    rungs: Vec<(usize, &'a SubPath, &'a [P])>,
+}
+
+impl<'a> Column<'a> {
+    fn new(shape: &'a Shape, path: &'a BezPath) -> Option<Self> {
+        let Geometry::Stroke { lines, .. } = &shape.geometry else {
+            return None;
+        };
+        let (i, j) = column_indices(shape)?;
+        if path.len() != lines.len() || path.get(i)?.closed || path.get(j)?.closed {
+            return None;
+        }
+        let rails = satin::rails_from_subpaths(lines, Some((i, j)))?;
+        if rails.closed {
+            return None;
+        }
+        // Follow both rails in sewing order, even for an imported path
+        // whose second edge was drawn going back the other way.
+        let b = if rails.b[0] == lines[j].0[0] {
+            path[j].clone()
+        } else {
+            bezier::reversed(&path[j])
+        };
+        let rungs: Vec<_> = path
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| *k != i && *k != j)
+            .map(|(k, sp)| (k, sp, lines[k].0.as_slice()))
+            .collect();
+        // An imported path can contain unrelated lines as well. Don't
+        // silently drop them by treating every non-rail as a rung.
+        if rungs
+            .iter()
+            .any(|r| satin::rung_syncs(&rails.a, &rails.b, r.2).is_empty())
+        {
+            return None;
+        }
+        Some(Self {
+            a: &path[i],
+            b,
+            indices: (i, j),
+            rails,
+            rungs,
+        })
+    }
+
+    /// Pair the surviving sections in order. A stroke that only hits
+    /// one side, or erases opposite ends, isn't a cut across the column.
+    fn pieces(&self, a: BezPath, b: BezPath) -> Option<Vec<BezPath>> {
+        if a.len() != b.len() || a.is_empty() {
+            return None;
+        }
+        let ends = |original: &SubPath, parts: &BezPath| {
+            Some((
+                parts
+                    .first()?
+                    .anchors
+                    .first()?
+                    .p
+                    .dist(original.anchors.first()?.p)
+                    < SAME,
+                parts.last()?.anchors.last()?.p.dist(original.anchors.last()?.p) < SAME,
+            ))
+        };
+        if ends(self.a, &a)? != ends(&self.b, &b)? {
+            return None;
+        }
+        let mut pieces = Vec::new();
+        for (left, right) in a.into_iter().zip(b) {
+            let mut piece = vec![left, right];
+            let sides = crate::svg::flatten_bez(&piece);
+            let [(la, _), (lb, _)] = sides.as_slice() else {
+                return None;
+            };
+            let (na, nb) = (polyline_length(la), polyline_length(lb));
+            if na <= SAME || nb <= SAME {
+                return None;
+            }
+            // Keep each original rung that still crosses both sides.
+            // A rung on the new end is already represented by the tips.
+            for &(_, rung, line) in &self.rungs {
+                if satin::rung_syncs(la, lb, line)
+                    .iter()
+                    .any(|&(x, y)| x > SAME && y > SAME && x < na - SAME && y < nb - SAME)
+                {
+                    piece.push(rung.clone());
+                }
+            }
+            pieces.push(piece);
+        }
+        Some(pieces)
+    }
+
+    /// The other end of a Scissors cut follows the same correspondence
+    /// as a stitch between the two neighbouring rungs.
+    fn scissors(&self, s: usize, at: P) -> Option<Vec<BezPath>> {
+        let (a, b) = (Measured::new(self.a)?, Measured::new(&self.b)?);
+        let (i, j) = self.indices;
+        let (x, y) = if s == i || s == j {
+            let f = if s == i { a.nearest(at) } else { b.nearest(at) };
+            self.rails.row_fractions(f, s == j)?
+        } else {
+            let &(_, _, rung) = self.rungs.iter().find(|r| r.0 == s)?;
+            let (sa, sb) = *satin::rung_syncs(&self.rails.a, &self.rails.b, rung).first()?;
+            (
+                sa / polyline_length(&self.rails.a),
+                sb / polyline_length(&self.rails.b),
+            )
+        };
+        self.pieces(
+            vec![a.part(0., x)?, a.part(x, 1.)?],
+            vec![b.part(0., y)?, b.part(y, 1.)?],
+        )
+    }
+}
+
 impl Document {
+    /// Separate pieces of a stroke, in sewing order. A satin column's
+    /// two rails are always first in each new path, followed by its rungs.
+    fn line_pieces(&self, i: usize, pieces: Vec<BezPath>) -> Vec<Made> {
+        let shape = &self.shapes[i];
+        let Geometry::Stroke { width, .. } = shape.geometry else {
+            return Vec::new();
+        };
+        let column = column_indices(shape).is_some();
+        let n = pieces.len();
+        pieces
+            .into_iter()
+            .enumerate()
+            .map(|(k, path)| {
+                let mut params = if k == 0 {
+                    first_piece_open(&shape.params)
+                } else {
+                    second_piece(&shape.params)
+                };
+                if k + 1 < n {
+                    params = first_piece(&params);
+                }
+                if column {
+                    params.rails = Some((1, 2));
+                }
+                Made {
+                    path,
+                    beside: i,
+                    color: shape.color,
+                    params,
+                    name: self.name_of(i),
+                    keep: None,
+                    line: Some(width / 10.),
+                }
+            })
+            .collect()
+    }
+
+    /// Divide a line left as several subpaths by either eraser. When
+    /// fills are selected too, lines retain their role as cutting paths.
+    pub(super) fn divide_lines(&mut self, lines: &[usize]) -> Result<Vec<usize>> {
+        let mut made = Vec::new();
+        let mut gone = Vec::new();
+        for i in self.uid_indices(lines) {
+            let shape = &self.shapes[i];
+            if shape.params.rails.is_some() || column_indices(shape).is_some() {
+                continue;
+            }
+            let path = self.edit_path(i)?;
+            if path.len() > 1 {
+                gone.push(i);
+                made.extend(self.line_pieces(i, path.into_iter().map(|sp| vec![sp]).collect()));
+            }
+        }
+        if made.is_empty() {
+            bail!("select a filled shape or a path with separate sections");
+        }
+        self.insert_made(made, &gone)
+    }
+
+    pub(super) fn knife_stroke(&self, i: usize, path: &BezPath, cut: &[P]) -> Vec<Made> {
+        let shape = &self.shapes[i];
+        if let Some(col) = Column::new(shape, path) {
+            if let (Some(a), Some(b)) = (
+                pathtools::knife_line(col.a, cut),
+                pathtools::knife_line(&col.b, cut),
+            ) && let Some(parts) = col.pieces(a, b)
+            {
+                return self.line_pieces(i, parts);
+            }
+            return Vec::new();
+        }
+        if shape.params.rails.is_some() || column_indices(shape).is_some() {
+            return Vec::new();
+        }
+        let mut pieces = Vec::new();
+        for sp in path {
+            if let Some(parts) = pathtools::knife_line(sp, cut) {
+                pieces.extend(parts);
+            } else {
+                pieces.push(sp.clone());
+            }
+        }
+        if pieces.len() <= path.len() {
+            return Vec::new();
+        }
+        self.line_pieces(i, pieces.into_iter().map(|sp| vec![sp]).collect())
+    }
+
     /// The Scissors: cut object `i`'s outline at `t` along its segment
     /// from anchor `a` of subpath `s` (a point of it when `t` is 0 or 1).
     /// A closed subpath opens there; an open one is split in two, as two
@@ -92,8 +319,19 @@ impl Document {
         let sp = path.get(s).ok_or_else(|| anyhow!("no such line in the path"))?;
         let n = sp.anchors.len();
         let segments = if sp.closed { n } else { n.saturating_sub(1) };
-        if n < 2 || a >= n || !t.is_finite() {
+        if n < 2 || a >= n || !t.is_finite() || (a >= segments && t > 1e-6) {
             bail!("no such point on the path");
+        }
+        if let Some(col) = Column::new(shape, &path) {
+            let at = bezier::cubic_at(&sp.cubic(a, (a + 1) % n), t.clamp(0., 1.));
+            let pieces = col
+                .scissors(s, at)
+                .context("click along a satin rail or rung, away from the ends")?;
+            self.sync()?;
+            return self.insert_made(self.line_pieces(i, pieces), &[i]);
+        }
+        if column_indices(shape).is_some_and(|(i, j)| s == i || s == j) {
+            bail!("cut an open satin column with two rails and crossing rungs");
         }
         // (Near enough to a point is that point: no sliver of a curve.)
         let k = if t <= 1e-6 {
@@ -140,10 +378,8 @@ impl Document {
             },
         );
         if path.len() > 1 {
-            // A two-rail satin says which of its lines are its rails, by
-            // their place in the path: a rail isn't cut in two (the
-            // column would be read from its halves), and the lines after
-            // the cut are one further on.
+            // A compound path can include unrelated lines before a
+            // marked pair of rails. Splitting one shifts both indices.
             let cut = s as u32 + 1;
             let rails = self.shapes[i].params.rails;
             if rails.is_some_and(|(a, b)| a == cut || b == cut) {
@@ -275,6 +511,68 @@ impl Document {
         Ok(out)
     }
 
+    /// Path Eraser, also used for strokes under the area Eraser. Keep the
+    /// sections of a run in one path for Divide. Separate satin pieces
+    /// immediately, or their edges could be read as one column.
+    pub fn erase_paths(
+        &mut self,
+        indices: &[usize],
+        under: &dyn Fn(P) -> bool,
+        min_len: f64,
+    ) -> Result<Erased> {
+        let mut kept: Vec<_> = indices
+            .iter()
+            .filter_map(|&i| self.shapes.get(i).map(|s| s.uid))
+            .collect();
+        let mut split = HashMap::new();
+        let erase = |path: &[SubPath]| pathtools::erase_near(path, under, min_len);
+        let (changed, gone) = self.edit_shape_paths(indices, |shape, path| {
+            let pieces = if column_indices(shape).is_some() {
+                let col = Column::new(shape, path)?;
+                let a = erase(std::slice::from_ref(col.a))?;
+                let b = erase(std::slice::from_ref(&col.b))?;
+                if a.is_empty() && b.is_empty() {
+                    return Some(Vec::new());
+                }
+                col.pieces(a, b)?
+            } else {
+                if shape.params.rails.is_some() {
+                    return None;
+                }
+                let left = erase(path)?;
+                if shape.part != Part::Stroke
+                    || shape.outline
+                    || shape.params.kind != Some(Kind::Satin)
+                    || left.len() < 2
+                {
+                    return Some(left);
+                }
+                left.into_iter().map(|sp| vec![sp]).collect()
+            };
+            split.insert(shape.uid, pieces);
+            None
+        })?;
+        let changed = changed + split.len();
+        if !split.is_empty() {
+            self.sync()?;
+            let mut made = Vec::new();
+            let mut replace = Vec::new();
+            for (i, shape) in self.shapes.iter().enumerate() {
+                if let Some(pieces) = split.remove(&shape.uid) {
+                    made.extend(self.line_pieces(i, pieces));
+                    replace.push(i);
+                }
+            }
+            let new = self.insert_made(made, &replace)?;
+            kept.extend(new.iter().map(|&i| self.shapes[i].uid));
+        }
+        Ok(Erased {
+            changed,
+            gone,
+            objects: self.uid_indices(&kept),
+        })
+    }
+
     /// The Eraser: rub out `region` (rings, even-odd, design units) from
     /// the objects among `indices`. Filled shapes lose that area; lines
     /// lose the stretches where `under` holds (pieces shorter than
@@ -309,10 +607,7 @@ impl Document {
                 .map(|(j, _)| j);
             match filled {
                 Some(f) => areas.push(self.shapes[f].uid),
-                // (A two-rail satin's rails are told by their place in its
-                // path: rubbing a stretch out of one would leave the
-                // column read from the wrong lines. It's left whole.)
-                None if s.part == Part::Stroke && s.params.rails.is_none() => lines.push(s.uid),
+                None if s.part == Part::Stroke && !s.outline => lines.push(s.uid),
                 None => {}
             }
         }
@@ -322,13 +617,10 @@ impl Document {
         // name by uid below.
         if !lines.is_empty() {
             let idx = self.uid_indices(&lines);
-            let before: HashSet<usize> = self.shapes.iter().map(|s| s.uid).collect();
-            let (changed, gone) = self
-                .edit_paths_with(&idx, |p| crate::pathtools::erase_near(p, under, min_len))?;
-            out.changed += changed;
-            out.gone += gone;
-            let now: HashSet<usize> = self.shapes.iter().map(|s| s.uid).collect();
-            kept.extend(lines.iter().filter(|u| now.contains(u) && before.contains(u)));
+            let erased = self.erase_paths(&idx, under, min_len)?;
+            out.changed += erased.changed;
+            out.gone += erased.gone;
+            kept.extend(erased.objects.iter().map(|&i| self.shapes[i].uid));
         }
         // The rubbing's edge, to tell the corners it makes in what's left.
         let edges: Vec<(P, P)> = region
@@ -504,6 +796,8 @@ fn first_piece_open(p: &Params) -> Params {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::Pathfinder;
+    use crate::params::Kind;
 
     const ART: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="60mm" viewBox="0 0 100 60">
       <rect id="box" x="10" y="10" width="40" height="20" fill="#2050c0"/>
@@ -547,6 +841,179 @@ mod tests {
             .iter()
             .map(|p| area_of(p))
             .sum()
+    }
+
+    #[test]
+    fn divide_separates_erased_lines_and_arcs() {
+        for path in [
+            bezier::line(P::new(-200., 0.), P::new(200., 0.)),
+            vec![bezier::curvature_spline(
+                &[
+                    (P::new(-200., 0.), false),
+                    (P::new(0., -100.), false),
+                    (P::new(200., 0.), false),
+                ],
+                false,
+            )],
+        ] {
+            let mut d = doc();
+            let i = d.add_drawing_path(&path, [100, 20, 30], Kind::Run).unwrap();
+            let band = boolean::brush_area(&[P::new(0., -200.), P::new(0., 100.)], 20.);
+            let r = d.erase(&[i], &band, &|p| p.x.abs() < 10., 1.).unwrap();
+            let pieces = d.edit_path(r.objects[0]).unwrap();
+            assert_eq!(pieces.len(), 2);
+            let out = d.run_pathfinder(&[r.objects], Pathfinder::Divide).unwrap();
+            assert_eq!(out.len(), 2);
+            for (j, piece) in out.into_iter().zip(pieces) {
+                assert_eq!(d.shapes[j].params.kind, Some(Kind::Run));
+                assert_eq!(d.shapes[j].color, [100, 20, 30]);
+                assert_eq!(d.edit_path(j).unwrap(), vec![piece]);
+            }
+        }
+    }
+
+    #[test]
+    fn cutting_filled_shapes_keeps_their_fill_and_thread() {
+        let (a, b) = (P::new(-180., -120.), P::new(180., 120.));
+        let cut = [P::new(-250., 0.), P::new(250., 0.)];
+        let band = boolean::brush_area(&cut, 20.);
+        let under = |p: P| p.y.abs() < 10.;
+        for shape in [
+            bezier::rect(a, b, 0.),
+            bezier::ellipse(a, b),
+            bezier::polygon(P::default(), 160., 6, 0.2),
+            bezier::star(P::default(), 170., 90., 5, -std::f64::consts::FRAC_PI_2),
+        ] {
+            let mut source = Document::empty();
+            source
+                .add_drawing_path(&shape, [35, 80, 160], Kind::Fill)
+                .unwrap();
+            source.shapes[0].params.angle = Some(37.);
+            for tool in ["Knife", "Eraser", "Path Eraser", "Scissors"] {
+                let mut d = source.clone();
+                let pieces = match tool {
+                    "Knife" => d.knife(&[0], &cut).unwrap(),
+                    "Eraser" => d.erase(&[0], &band, &under, 1.).unwrap().objects,
+                    "Path Eraser" => {
+                        let left = d.erase_paths(&[0], &under, 1.).unwrap();
+                        d.run_pathfinder(&[left.objects], Pathfinder::Divide).unwrap()
+                    }
+                    _ => d.scissors(0, 0, 0, 0.5).unwrap(),
+                };
+                let opens = tool == "Scissors";
+                assert_eq!(pieces.len(), if opens { 1 } else { 2 }, "{tool} {shape:?}");
+                for i in pieces {
+                    let s = &d.shapes[i];
+                    assert_eq!(s.color, [35, 80, 160]);
+                    assert_eq!(s.params.kind, Some(Kind::Fill));
+                    assert_eq!(s.params.angle, Some(37.));
+                    assert_eq!(d.edit_path(i).unwrap()[0].closed, !opens);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn one_sided_cuts_and_divide_leave_a_whole_column_alone() {
+        let mut d = Document::empty();
+        let pair = |x| [(P::new(x, 0.), false), (P::new(x, 40.), false)];
+        d.add_column(&[pair(-200.), pair(0.), pair(200.)], [100, 0, 0])
+            .unwrap();
+        let before = d.to_svg().unwrap();
+        let half = [P::new(70., -20.), P::new(70., 20.)];
+        let under = |p: P| (p.x - 70.).abs() < 10. && p.y < 30.;
+        assert!(d.knife(&[0], &half).is_err());
+        assert_eq!(d.erase_paths(&[0], &under, 1.).unwrap().changed, 0);
+        let band = boolean::brush_area(&half, 20.);
+        assert_eq!(d.erase(&[0], &band, &under, 1.).unwrap().changed, 0);
+        assert!(d.run_pathfinder(&[vec![0]], Pathfinder::Divide).is_err());
+        assert_eq!(d.to_svg().unwrap(), before);
+    }
+
+    #[test]
+    fn scissors_follow_a_slanted_rung_even_with_a_reversed_rail() {
+        let mut source = Document::empty();
+        let pair = |a, b| [(P::new(a, 0.), true), (P::new(b, 50.), true)];
+        let pairs = [pair(-200., -200.), pair(-30., 40.), pair(200., 200.)];
+        source.add_column(&pairs, [20, 80, 30]).unwrap();
+        let mut path = source.edit_path(0).unwrap();
+        path[1] = bezier::reversed(&path[1]);
+        source.set_path(0, &path).unwrap();
+        for (side, segment, t) in [(0, 1, 0.), (1, 1, 0.), (2, 0, 0.5)] {
+            let mut d = source.clone();
+            let parts = d.scissors(0, side, segment, t).unwrap();
+            assert_eq!(parts.len(), 2);
+            let (left, right) = (d.edit_path(parts[0]).unwrap(), d.edit_path(parts[1]).unwrap());
+            assert_eq!((left.len(), right.len()), (2, 2), "no redundant rung at the cut");
+            for k in 0..2 {
+                let end = left[k].anchors.last().unwrap().p;
+                assert!(end.dist(pairs[1][k].0) < 0.1, "side {side}, rail {k}, {end:?}");
+                assert!(right[k].anchors[0].p.dist(end) < 0.01);
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_cuts_keep_a_satin_stroke_as_separate_centerlines() {
+        let mut d = Document::empty();
+        let line = bezier::line(P::new(-500., 0.), P::new(500., 0.));
+        d.add_drawing_stroke(&line, [0, 0, 150], Kind::Satin, 3.).unwrap();
+        let mut knife = d.clone();
+        let cut = [
+            P::new(-100., -30.),
+            P::new(-100., 30.),
+            P::new(100., 30.),
+            P::new(100., -30.),
+        ];
+        assert_eq!(knife.knife(&[0], &cut).unwrap(), vec![0, 1, 2]);
+        // Both gaps fall between the original 48 evenly spaced probes.
+        let erased = d
+            .erase_paths(&[0], &|p| (p.x.abs() - 100.).abs() < 1., 0.5)
+            .unwrap();
+        assert_eq!(erased.objects, vec![0, 1, 2]);
+        for doc in [reopen(&knife), reopen(&d)] {
+            for shape in &doc.shapes {
+                assert_eq!(shape.params.kind, Some(Kind::Satin));
+                assert_eq!(shape.params.rails, None);
+                let Geometry::Stroke { width, lines } = &shape.geometry else {
+                    panic!()
+                };
+                assert_eq!(lines.len(), 1);
+                assert!((width - 30.).abs() < 0.1);
+            }
+        }
+    }
+
+    #[test]
+    fn knife_splits_a_drawn_satin_column() {
+        let mut d = doc();
+        let pair = |x| [(P::new(x, 0.), false), (P::new(x, 40.), false)];
+        let i = d
+            .add_column(&[pair(-200.), pair(-80.), pair(80.), pair(200.)], [180, 0, 0])
+            .unwrap();
+        d.shapes[i].params.spacing = Some(0.45);
+        d.shapes[i].params.trim_before = Some(true);
+        d.shapes[i].params.stop = Some(true);
+        let out = d.knife(&[i], &[P::new(0., -20.), P::new(0., 60.)]).unwrap();
+        assert_eq!(out.len(), 2);
+        let mut d = reopen(&d);
+        assert_eq!(d.shapes[out[0]].params.trim_before, Some(true));
+        assert_eq!(d.shapes[out[1]].params.trim_before, None);
+        assert_eq!(d.shapes[out[0]].params.stop, None);
+        assert_eq!(d.shapes[out[1]].params.stop, Some(true));
+        for &j in &out {
+            assert_eq!(d.shapes[j].params.spacing, Some(0.45));
+            assert_eq!(d.shapes[j].params.rails, Some((1, 2)));
+            assert_eq!(d.shapes[j].params.kind, Some(Kind::Satin));
+            let r = crate::design::satin_rails(&d.shapes[j]).remove(0).unwrap();
+            assert_eq!(r.sync.len(), 1);
+        }
+        let left = d.edit_path(out[0]).unwrap();
+        let right = d.edit_path(out[1]).unwrap();
+        d.transform(&out[1..], crate::geom::translation(P::new(100., 20.)))
+            .unwrap();
+        assert_eq!(d.edit_path(out[0]).unwrap(), left);
+        assert_ne!(d.edit_path(out[1]).unwrap(), right);
     }
 
     #[test]
@@ -608,7 +1075,7 @@ mod tests {
     }
 
     #[test]
-    fn a_satin_columns_rail_isnt_cut_and_a_cut_before_its_rails_renumbers_them() {
+    fn a_column_with_an_unrelated_line_is_protected_and_its_rails_renumbered() {
         const RAILS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
           <path id="col" d="M10 80 L60 80 M10 90 L60 90 M10 94 L60 94" fill="none" stroke="#000" stroke-width="1"/>
         </svg>"##;
@@ -622,6 +1089,25 @@ mod tests {
         let out = d.scissors(col, 0, 0, 0.5).unwrap();
         assert_eq!(d.edit_path(out[0]).unwrap().len(), before + 1);
         assert_eq!(d.shapes[out[0]].params.rails, Some((3, 4)), "the same two lines, one further on");
+    }
+
+    #[test]
+    fn one_knife_stroke_can_cut_a_fill_a_run_and_a_column_in_order() {
+        let mut d = Document::empty();
+        let area = bezier::rect(P::new(-150., -160.), P::new(150., -80.), 0.);
+        let line = bezier::line(P::new(-150., 0.), P::new(150., 0.));
+        let pair = |x| [(P::new(x, 80.), false), (P::new(x, 120.), false)];
+        d.add_drawing_path(&area, [200, 0, 0], Kind::Fill).unwrap();
+        d.add_drawing_path(&line, [0, 100, 0], Kind::Run).unwrap();
+        d.add_column(&[pair(-150.), pair(150.)], [0, 0, 200]).unwrap();
+        let cut = [P::new(0., -200.), P::new(0., 200.)];
+        let made = d.knife(&[2, 0, 1], &cut).unwrap();
+        assert_eq!(made, vec![0, 1, 2, 3, 4, 5]);
+        let d = reopen(&d);
+        for (pair, kind) in d.shapes.chunks_exact(2).zip([Kind::Fill, Kind::Run, Kind::Satin]) {
+            assert_eq!(pair[0].color, pair[1].color);
+            assert!(pair.iter().all(|piece| piece.params.kind == Some(kind)));
+        }
     }
 
     #[test]

@@ -82,6 +82,13 @@ fn second_piece(p: &Params) -> Params {
 
 /// The two sides of a drawn column are one object. A broken rail in a
 /// single path would make its two halves the new pair of rails.
+/// A satin whose edges were set by hand but can't be read as a column
+/// here: left alone rather than cut as plain lines. Rails stay in the
+/// params after the stitch type changes, and then mean nothing.
+fn sewn_as_set_column(s: &Shape) -> bool {
+    s.params.rails.is_some() && s.params.kind == Some(Kind::Satin)
+}
+
 fn column_indices(s: &Shape) -> Option<(usize, usize)> {
     let Geometry::Stroke { lines, .. } = &s.geometry else {
         return None;
@@ -306,7 +313,7 @@ impl Document {
         let mut paths = self.all_edit_paths();
         for i in self.uid_indices(lines) {
             let shape = &self.shapes[i];
-            if shape.params.rails.is_some() || column_indices(shape).is_some() {
+            if sewn_as_set_column(shape) || column_indices(shape).is_some() {
                 continue;
             }
             self.require_editable_paths([i])?;
@@ -335,7 +342,7 @@ impl Document {
             }
             return Vec::new();
         }
-        if shape.params.rails.is_some() || column_indices(shape).is_some() {
+        if sewn_as_set_column(shape) || column_indices(shape).is_some() {
             return Vec::new();
         }
         let mut pieces = Vec::new();
@@ -598,7 +605,7 @@ impl Document {
                 }
                 col.pieces(a, b)?
             } else {
-                if shape.params.rails.is_some() {
+                if sewn_as_set_column(shape) {
                     return None;
                 }
                 let left = erase(path)?;
@@ -1192,6 +1199,25 @@ mod tests {
         let reach = |i: usize| d.plan().shape_stitches(i).iter().flatten().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.x), hi.max(p.x)));
         let (ra, rb) = (reach(a), reach(b));
         assert!(ra.1 <= rb.0 + 1.0, "{ra:?} {rb:?}");
+    }
+
+    #[test]
+    fn a_column_changed_to_another_stitch_is_cut_as_lines() {
+        let pair = |x| [(P::new(x, 0.), false), (P::new(x, 40.), false)];
+        let column = || {
+            let mut d = doc();
+            let i = d.add_column(&[pair(-200.), pair(200.)], [180, 0, 0]).unwrap();
+            // Changing the stitch type keeps the rails in the params.
+            d.shapes[i].params.kind = Some(Kind::Run);
+            assert!(d.shapes[i].params.rails.is_some());
+            (d, i)
+        };
+        let (mut d, i) = column();
+        let out = d.knife(&[i], &[P::new(0., -20.), P::new(0., 60.)]).unwrap();
+        assert!(out.len() >= 2, "{out:?}");
+        let (mut d, i) = column();
+        let r = d.erase_paths(&[i], &|p| p.x.abs() < 10., 1.).unwrap();
+        assert!(!r.objects.is_empty());
     }
 
     #[test]

@@ -1704,11 +1704,46 @@ impl Document {
             // allowed isn't dropped for a rounding error in its length.)
             min_stitch: self.settings.min_stitch_mm * 10.0 - 1e-6,
             letters: self.letter_marks(),
-            vp3_threads: self.originals.iter().filter_map(|(id, t)| {
-                t.vp3.as_ref().map(|v| (id.clone(), v.clone()))
-            }).collect(),
+            vp3_threads: self.vp3_threads(),
             ..Default::default()
         }
+    }
+
+    /// The VP3 thread each object sews with, by element id. An object with
+    /// no record of its own (drawn, typed or recoloured into a file's
+    /// thread) takes its color's record when the file has just one for
+    /// that color, so it isn't planned as a different thread with a color
+    /// change between two identical threads.
+    pub(crate) fn vp3_threads(&self) -> HashMap<String, crate::formats::read::Vp3Thread> {
+        let mut own: HashMap<String, crate::formats::read::Vp3Thread> = self
+            .originals
+            .iter()
+            .filter_map(|(id, t)| t.vp3.as_ref().map(|v| (id.clone(), v.clone())))
+            .collect();
+        if own.is_empty() {
+            return own;
+        }
+        // None: the color has records that differ, so it stays ambiguous.
+        let mut by_color: HashMap<[u8; 3], Option<&crate::formats::read::Vp3Thread>> =
+            HashMap::new();
+        for t in own.values() {
+            by_color
+                .entry(t.color())
+                .and_modify(|seen| {
+                    if seen.is_some_and(|s| s != t) {
+                        *seen = None;
+                    }
+                })
+                .or_insert(Some(t));
+        }
+        let extra: Vec<(String, crate::formats::read::Vp3Thread)> = self
+            .shapes
+            .iter()
+            .filter(|s| !own.get(&s.id).is_some_and(|t| t.color() == s.color))
+            .filter_map(|s| Some((s.id.clone(), by_color.get(&s.color).copied().flatten()?.clone())))
+            .collect();
+        own.extend(extra);
+        own
     }
 
     /// Multiline texts and texts with explicit letter links, with

@@ -1051,7 +1051,12 @@ pub fn import_svg(f: &StitchFile, ext: &str, group: Option<&str>) -> String {
 fn to_svg_in_group(f: &StitchFile, group: Option<&str>, preserve_changes: bool) -> String {
     // Two VP3 threads may share the first shade yet differ in later
     // shades, type or weight. Keep their stops before grouping by RGB.
-    let preserve_changes = preserve_changes || f.blocks.iter().any(|b| b.vp3.is_some());
+    // Only then: identical records group by color like any other file.
+    let preserve_changes = preserve_changes
+        || f.blocks.iter().enumerate().any(|(i, a)| {
+            a.vp3.is_some()
+                && f.blocks[..i].iter().any(|b| b.color == a.color && b.vp3 != a.vp3)
+        });
     let mut b = crate::geom::Bounds::empty();
     for p in f.blocks.iter().flat_map(|b| b.runs.iter().flatten()) {
         b.add(*p);
@@ -1627,6 +1632,39 @@ mod tests {
         }
         // The two matching records can still be grouped around the other thread.
         assert_vp3_records(&d, &[a, b]);
+    }
+
+    #[test]
+    fn a_drawn_object_in_a_vp3_thread_color_sews_with_that_thread() {
+        use crate::document::Document;
+        let (t, data) = single_vp3(30);
+        let file = read_stitch_file(&data, "vp3").unwrap();
+        let svg = import_svg(&file, "vp3", None);
+        // Lettering or a drawing added later, in the file's thread color.
+        let drawn = r##"<path id="drawn" d="M0,30 L20,30" fill="none" stroke="#ed171f"/></svg>"##;
+        let svg = svg.replacen("</svg>", drawn, 1);
+        let d = Document::from_svg(&svg, "t", None).unwrap();
+        assert_eq!(d.shapes.len(), 2);
+        assert_eq!(d.plan().blocks.len(), 1, "no color change between identical threads");
+        assert_vp3_records(&d, &[t]);
+    }
+
+    #[test]
+    fn vp3_files_with_identical_records_group_like_any_other_file() {
+        let record = |b: u8| Vp3Thread::new(&[2, 1, 237, 23, 31, 2, 0, 90, b, 85, 163, 3, 1, 42, 7, 30]).unwrap();
+        let mut d = sample();
+        d.blocks.push(d.blocks[0].clone());
+        d.vp3_threads.insert(0, record(10));
+        d.vp3_threads.insert(1, Vp3Thread::new(&[1, 0, 10, 85, 163, 0, 0, 0, 7, 30]).unwrap());
+        d.vp3_threads.insert(2, record(10));
+        let file = read_stitch_file(&more::write_vp3(&d).unwrap(), "vp3").unwrap();
+        assert_eq!(file.blocks.len(), 3);
+        let svg = import_svg(&file, "vp3", None);
+        assert!(!svg.contains("group=0"), "{svg}");
+        // A record that differs for the same color still keeps its stops.
+        d.vp3_threads.insert(2, record(11));
+        let file = read_stitch_file(&more::write_vp3(&d).unwrap(), "vp3").unwrap();
+        assert!(import_svg(&file, "vp3", None).contains("group=0"));
     }
 
     #[test]

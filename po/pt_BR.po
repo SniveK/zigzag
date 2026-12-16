@@ -4676,6 +4676,10 @@ msgstr "A arte vetorial foi posicionada. Abra o SVG para manter suas imagens de 
 msgid "Couldn't place {file}: {error}"
 msgstr "Não foi possível inserir {file}: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} pode estar danificado ou incompleto. Alguns pontos podem estar faltando."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "Baixando {name}…"
@@ -6290,7 +6294,7 @@ msgstr "Distância entre os zigue-zagues (ajustada automaticamente à largura, s
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Largura extra por lado; os cetins encolhem mais do que o desenhado"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Estilo"
 

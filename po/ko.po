@@ -4618,6 +4618,10 @@ msgstr "벡터 아트워크를 배치했습니다. 참조 이미지를 유지하
 msgid "Couldn't place {file}: {error}"
 msgstr "{file}을(를) 가져올 수 없습니다: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} 파일이 손상되었거나 중간에 잘렸을 수 있습니다. 일부 땀이 빠졌을 수 있습니다."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} 다운로드 중…"
@@ -6210,7 +6214,7 @@ msgstr "지그재그 사이의 거리(설정하지 않으면 폭에 따라 자�
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "한쪽당 추가 폭. 새틴은 그린 것보다 좁게 당겨집니다"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "스타일"
 

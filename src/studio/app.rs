@@ -980,6 +980,7 @@ impl Studio {
         match result {
             Ok(doc) => {
                 let n = doc.shapes.len();
+                let incomplete = doc.incomplete;
                 if !self.open_document_at(doc, existing) {
                     self.ws.status = tr!(
                         "{file} is already open, with unsaved changes (kept).",
@@ -989,6 +990,9 @@ impl Studio {
                 }
                 self.recent.note(path);
                 self.ws.status = trn!("Opened {file} ({n} object).", "Opened {file} ({n} objects).", n = n, file = path.display());
+                if incomplete {
+                    self.ws.status = incomplete_file(path);
+                }
                 // Artwork too big for the hoop is scaled down to fit (one
                 // undo step). Stitch files keep their size.
                 let svg = path
@@ -1906,6 +1910,12 @@ impl Studio {
     }
 }
 
+/// What's said of a machine file that opened with stitches missing, or
+/// that may have (see `Document::incomplete`).
+pub(crate) fn incomplete_file(path: &Path) -> String {
+    tr!("{file} may be damaged or cut short. Some stitches could be missing.", file = path.display())
+}
+
 impl Studio {
     /// Place a machine file: its stitches come in as manual stitches at the
     /// size they were digitized (scaled, they'd be longer or shorter than
@@ -1924,6 +1934,9 @@ impl Studio {
                     n = added.len(),
                     file = path.display()
                 );
+                if self.ed.doc.incomplete {
+                    self.ws.status = incomplete_file(path);
+                }
             }
             // (Not a file of the kind its name says, or one with no stitches.)
             Err(e) => {
@@ -6201,6 +6214,19 @@ pub(crate) mod tests {
             );
             assert_eq!(s.ed.undo.len(), 1, "{ext}");
         }
+        // One cut short is placed, and opened, as far as it goes: it says so.
+        let drawn = Document::from_svg(r##"<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="20mm" viewBox="0 0 20 20"><path fill="#ff0000" d="M0 0H20V9H0Z"/><path fill="#0000ff" d="M0 11H20V20H0Z"/></svg>"##, "two", None).unwrap();
+        let whole = zigzag::formats::write_format_with(&drawn.plan(), "vp3", &Default::default()).unwrap();
+        let cut = dir.join("cut.vp3");
+        std::fs::write(&cut, &whole[..whole.len() - 4]).unwrap();
+        let mut s = Studio::with_file(None, None);
+        let before = s.ed.doc.shapes.len();
+        s.place_svg(&cut);
+        assert!(s.ws.status.contains("cut.vp3 may be damaged"), "{}", s.ws.status);
+        assert!(s.ed.doc.shapes.len() > before);
+        s.load(&cut);
+        assert!(s.ws.status.contains("cut.vp3 may be damaged"), "{}", s.ws.status);
+        assert!(!s.ed.doc.shapes.is_empty());
         // A file that isn't what its name says: an error, nothing added.
         let bad = dir.join("bad.vp3");
         std::fs::write(&bad, b"not a vp3").unwrap();

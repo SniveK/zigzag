@@ -4674,6 +4674,10 @@ msgstr "Die Vektorgrafik wurde platziert. Öffne die SVG-Datei, um ihre Referenz
 msgid "Couldn't place {file}: {error}"
 msgstr "{file} konnte nicht platziert werden: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} ist möglicherweise beschädigt oder unvollständig. Es könnten Stiche fehlen."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} wird geladen…"
@@ -6288,7 +6292,7 @@ msgstr "Abstand zwischen den Zickzackstichen (automatisch an die Breite angepass
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Zusätzliche Breite pro Seite; Satinstiche ziehen sich schmaler zusammen als gezeichnet"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Stil"
 

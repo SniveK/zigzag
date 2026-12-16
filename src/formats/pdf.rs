@@ -152,7 +152,9 @@ pub fn write(sheet: &Sheet) -> Vec<u8> {
         }
         s
     };
-    let mut c = String::new();
+    // Round joins: the sharp turns of a narrow satin would each print a
+    // spike, up to ten times the line's width.
+    let mut c = String::from("1 j\n");
     for m in &sheet.marks {
         match m {
             Mark::Line { pts, closed, width_mm, rgb, dash_mm } => {
@@ -323,6 +325,15 @@ mod tests {
         // Lowercase runs narrower than the old half-a-size-per-letter guess.
         let foot = "Print at actual size (100%). Check the scale on the rulers.";
         assert!(text_width_mm(foot, 9.0) < foot.chars().count() as f64 * 0.5 * 9.0 / PT);
+    }
+
+    /// A narrow satin turns back on itself at every stitch: mitred, each
+    /// turn would print as a spike.
+    #[test]
+    fn lines_are_joined_round() {
+        let s = text(&write(&line_sheet(210.0, 297.0, P::new(0.0, 0.0), P::new(10.0, 0.0))));
+        let (join, draw) = (s.find("\n1 j\n").expect("a round join"), s.find(" RG").unwrap());
+        assert!(join < draw, "{s}");
     }
 
     #[test]

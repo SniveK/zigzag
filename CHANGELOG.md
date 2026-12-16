@@ -14,7 +14,11 @@
 - **VP3** import, editing, repair and export keep thread codes, shades,
   brands, names and catalog numbers. Cloud plans carry that information
   too. Opening a file keeps close trims and same-thread stops, reads
-  each design and warns if the file is incomplete.
+  each design.
+- A machine file that's damaged or cut short opens as far as it can be
+  read, and ZigZag says stitches could be missing.
+- **Knife** and **Eraser** leave a live trace whole. Cutting across one
+  used to delete all of it. Convert it to stitches to cut it.
 - The machine list is alphabetical and includes the **Brother Innov-is
   750E** with single-position hoops and PES export. Headless planning
   uses the selected machine's hoop and limits. Studio and agent previews
@@ -27,8 +31,8 @@
 - Windows file dialogs open over Studio. Move between open menus by
   moving the pointer over their titles.
 - **File › Print** offers **Worksheet…** (⌘P) and **Template…**. Save
-  an A4 or Letter PDF with a contour or rectangle, a center cross and
-  rulers to check the scale. The black-and-white preview reuses its
+  an A4 or Letter PDF with a contour or rectangle, a cross at the
+  hoop's center and rulers to check the scale. The black-and-white preview reuses its
   silhouette on repaint. PDF titles use local font outlines for scripts
   outside Latin-1. Agents can export the same template.
 - The font menu shows each font's name set in that font, so you can

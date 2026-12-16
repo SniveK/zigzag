@@ -4618,6 +4618,10 @@ msgstr "已置入矢量图形。打开 SVG 以保留其参考图像。"
 msgid "Couldn't place {file}: {error}"
 msgstr "无法置入 {file}：{error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} 可能已损坏或不完整，部分针迹可能缺失。"
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "正在下载 {name}…"
@@ -6210,7 +6214,7 @@ msgstr "之字之间的距离（未设定时随宽度自动调整）"
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "每侧额外的宽度；缎纹绣出来会比绘制的窄"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "样式"
 

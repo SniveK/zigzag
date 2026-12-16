@@ -1801,6 +1801,9 @@ impl Studio {
                 let popup_id = egui::Popup::default_response_id(&title_resp);
                 if title_resp.hovered()
                     && !title_resp.clicked()
+                    // (A finger is over a title only as it presses it: its
+                    // tap opens the menu, and would shut one open by then.)
+                    && !title_resp.is_pointer_button_down_on()
                     && rolls_over
                     && was_open.is_some_and(|open| open != popup_id)
                 {
@@ -2415,6 +2418,31 @@ mod tests {
                 fill_behind(&h, row).contains(&crate::theme::pal(&h.ctx).pressed),
                 "{theme:?}: no hovered fill behind the row at {row:?}"
             );
+        }
+    }
+
+    /// A finger arrives over a title in the moment it presses it, and is
+    /// gone as it lifts: each tap opens that title's menu.
+    #[test]
+    fn tapping_from_title_to_title_opens_each_menu() {
+        use egui_kittest::kittest::Queryable;
+        let (mut h, firsts) = menu_bar_harness();
+        h.run_steps(3);
+        for (i, title) in [(0, "File"), (1, "Edit"), (0, "File")] {
+            let pos = h.get_by_label(title).rect().center();
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            h.input_mut().events.extend([egui::Event::PointerMoved(pos), button(true)]);
+            h.step();
+            h.step();
+            h.input_mut().events.extend([button(false), egui::Event::PointerGone]);
+            h.run_steps(5);
+            assert!(is_showing(&h, firsts[i]), "{title} isn't open after a tap");
+            assert!(!is_showing(&h, firsts[1 - i]), "two menus are open");
         }
     }
 

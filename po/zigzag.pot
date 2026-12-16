@@ -4673,6 +4673,10 @@ msgstr ""
 msgid "Couldn't place {file}: {error}"
 msgstr ""
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr ""
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr ""
@@ -6287,7 +6291,7 @@ msgstr ""
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr ""
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr ""
 

@@ -14,7 +14,7 @@
 
 use serde_json::Value;
 use crate::checks::{Issue, Level};
-use crate::document::{Document, Placement};
+use crate::document::{Document, INCOMPLETE_FILE, Placement};
 use crate::editor::Editor;
 use crate::editor::machines::{HOOPS, SPM};
 use crate::editor::objects::{allowed_kinds, kind_name, shape_bounds};
@@ -1711,6 +1711,7 @@ impl Workspace {
         r
     }
 
+    /// Place a file; says so if it came with stitches missing.
     pub fn tool_place_file(&mut self, ed: &mut Editor, args: &Value) -> Result<ToolResult, String> {
         let path = match args.get("path").and_then(Value::as_str).map(PathBuf::from) {
             Some(p) if p.is_absolute() => p,
@@ -1741,7 +1742,7 @@ impl Workspace {
             .and_then(|s| s.groups.first())
             .map(|g| ed.group_label(g));
         let objs: Vec<Value> = added.iter().map(|&i| self.object_json(ed, i)).collect();
-        Ok(ToolResult::json(&json!({
+        let mut out = json!({
             "added": objs,
             "group": group,
             "width_mm": b.width().round() / 10.0,
@@ -1749,7 +1750,11 @@ impl Workspace {
             "fits_hoop": b.width() <= hw * 10.0 + 0.5 && b.height() <= hh * 10.0 + 0.5,
             "total_objects": ed.doc.shapes.len(),
             "design_problems": ed.issues.iter().filter(|x| x.shape.is_none()).map(|x| issue_json(x, &ed.names)).collect::<Vec<_>>(),
-        })))
+        });
+        if ed.doc.incomplete {
+            out["warning"] = INCOMPLETE_FILE.into();
+        }
+        Ok(ToolResult::json(&out))
     }
 
     pub fn tool_trace_image(&mut self, ed: &mut Editor, args: &Value) -> Result<ToolResult, String> {

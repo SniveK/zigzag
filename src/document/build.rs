@@ -450,6 +450,8 @@ impl Document {
     }
 
     fn replace_made(&mut self, made: Vec<Made>, gone: &[usize]) -> Result<Vec<usize>> {
+        // (Taking one path of a live trace away takes all of it.)
+        self.require_editable_paths(gone.iter().copied())?;
         // Compute each next surviving neighbour once, including long
         // stretches replaced in their entirety by Divide.
         let gone_set: HashSet<usize> = gone.iter().copied().collect();
@@ -650,13 +652,15 @@ impl Document {
     /// replaced by its pieces, each sewn as it was; one the line only
     /// enters, or misses, is left as it is. (Of a shape in several parts,
     /// those the line doesn't part stay together, as one of the pieces.)
-    /// Returns the pieces' indices.
+    /// Returns the pieces' indices. (A live trace is one thing, made again
+    /// from its picture: it's left whole, as text is.)
     pub fn knife(&mut self, indices: &[usize], cut: &[P]) -> Result<Vec<usize>> {
         if cut.len() < 2 {
             bail!("draw the cut across a shape");
         }
         let uids: Vec<usize> = indices
             .iter()
+            .filter(|&&i| self.trace_id(i).is_none())
             .filter(|&&i| {
                 self.builds(i)
                     || self.shapes.get(i).is_some_and(|s| {
@@ -768,6 +772,7 @@ impl Document {
             }
         }
         if made.is_empty() {
+            self.require_editable_paths(self.traces_in(indices, (lo, hi)))?;
             bail!("draw the cut across a shape, an open path or both edges of a satin column");
         }
         // (With their outlines: those ran round the shapes as they were.)

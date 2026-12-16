@@ -230,11 +230,16 @@ fn ruler_label(at: P, v: f64, align: Align) -> Mark {
 }
 
 /// The stitches (coloured `lines`, or the grey `area`), the line, the cross
-/// and the chosen rulers, in design mm.
+/// and the chosen rulers, in design mm. The cross is at the hoop's centre
+/// (the origin), wherever in the hoop the design sits: it's lined up with
+/// the hoop's own centre marks.
 fn body(st: &Stitches, rings: &[Polyline], colors: bool, margin: f64, h_ruler: bool, v_ruler: bool) -> Vec<Mark> {
     let bounds = st.bounds;
-    let (lo, hi) = (bounds.min - P::new(margin, margin), bounds.max + P::new(margin, margin));
-    let c = bounds.center();
+    let c = P::new(0.0, 0.0);
+    // The drawing's box, the cross in it: the arms and rulers go round both.
+    let mut drawn = Bounds { min: bounds.min - P::new(margin, margin), max: bounds.max + P::new(margin, margin) };
+    drawn.add(c);
+    let (lo, hi) = (drawn.min, drawn.max);
     let mut marks = if colors {
         st.lines
             .iter()
@@ -703,10 +708,17 @@ mod tests {
     }
 
     #[test]
-    fn cross_is_at_the_embroidery_center() {
-        let d = boxed(30.0, 40.0, 88.0, 62.0);
-        let area = stitch_area(&d);
-        let s = make(&d, &opts(Paper::A4, Outline::Contour)).unwrap();
+    fn cross_is_at_the_hoops_center() {
+        // In the middle of the hoop, off to one side, and clear of its centre.
+        for (x, y) in [(-44.0, -31.0), (-30.0, -50.0), (15.0, 20.0)] {
+            let d = boxed(x, y, 88.0, 62.0);
+            cross_at_origin(&d);
+        }
+    }
+
+    fn cross_at_origin(d: &Design) {
+        let area = stitch_area(d);
+        let s = make(d, &opts(Paper::A4, Outline::Contour)).unwrap();
         // Where the area went: the silhouette is the area moved.
         let sil = s
             .marks
@@ -717,7 +729,7 @@ mod tests {
             })
             .unwrap();
         let (a, b) = (bbox(&area), bbox(sil));
-        let at = stitch_bounds(&d).center() + (b.min - a.min);
+        let at = b.min - a.min;
         let cross: Vec<_> = lines(&s).into_iter().filter(|(p, w)| p.len() == 2 && *w == 0.2).collect();
         let h = cross.iter().find(|(p, _)| p[0].y == p[1].y && (p[0].y - at.y).abs() < 1e-6).unwrap().0;
         let v = cross.iter().find(|(p, _)| p[0].x == p[1].x && (p[0].x - at.x).abs() < 1e-6).unwrap().0;

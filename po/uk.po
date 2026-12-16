@@ -4914,6 +4914,10 @@ msgstr "Векторне зображення розміщено. Відкрий
 msgid "Couldn't place {file}: {error}"
 msgstr "Не вдалося розмістити {file}: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "Файл {file} може бути пошкоджений або неповний. Деяких стібків може бракувати."
+
 #, python-brace-format
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
@@ -6615,7 +6619,7 @@ msgstr "Відстань між зигзагами (автоматично за�
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Додаткова ширина з кожного боку; сатин стягується й стає вужчим, ніж намальовано"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Стиль"
 

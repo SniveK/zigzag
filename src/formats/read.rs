@@ -206,16 +206,11 @@ pub struct StitchFile {
 }
 
 impl StitchFile {
-    /// The checker can present a partial file with its notes. The editor
-    /// would silently turn that partial file into an ordinary design.
+    /// A VP3 with nothing to sew isn't opened. (One that's damaged or cut
+    /// short is, as far as it goes: see `Document::incomplete`.)
     pub(crate) fn check_vp3_import(&self, ext: &str) -> Result<()> {
-        if ext.eq_ignore_ascii_case("vp3") {
-            if self.incomplete {
-                bail!("{}", self.notes.join(" "));
-            }
-            if self.blocks.is_empty() {
-                bail!("the VP3 file has no stitches in it");
-            }
+        if ext.eq_ignore_ascii_case("vp3") && self.blocks.is_empty() {
+            bail!("the VP3 file has no stitches in it");
         }
         Ok(())
     }
@@ -910,7 +905,7 @@ impl<'a> Vp3<'a> {
             stitches.take(3)?; // 0A F6 00
             // A color block normally has a trailing zero outside the
             // stitch data. Never turn a trailer into a needle movement.
-            if !matches!(&color.d[color.at..], [] | [0]) {
+            if color.d[color.at..].iter().any(|&b| b != 0) {
                 file.incomplete = true;
             }
             let mut trim = false;
@@ -933,9 +928,10 @@ impl<'a> Vp3<'a> {
                         trim = true;
                         continue;
                     }
+                    // (A code that isn't known: what's after it is read.)
                     [0x80, _] => {
                         file.incomplete = true;
-                        break;
+                        continue;
                     }
                     _ => P::new(pair[0] as i8 as f64, pair[1] as i8 as f64),
                 };
@@ -1982,8 +1978,24 @@ mod tests {
         let partial = read_stitch_file(short, "vp3").unwrap();
         assert_eq!(partial.blocks.len(), 1);
         let mut doc = crate::document::Document::empty();
-        assert!(doc.place_stitch_file(short, "VP3", "part", Default::default()).is_err());
-        assert!(doc.shapes.is_empty());
+        // The editor opens as much as there is, and knows it isn't all.
+        doc.place_stitch_file(short, "VP3", "part", Default::default()).unwrap();
+        assert!(!doc.shapes.is_empty() && doc.incomplete);
+        doc.place_stitch_file(&good, "vp3", "whole", Default::default()).unwrap();
+        assert!(!doc.incomplete);
+        // A code that isn't known loses only itself.
+        let find = |pat: [u8; 3]| good.windows(3).position(|w| w == pat).unwrap() + 3;
+        let at = find([0x0A, 0xF6, 0x00]);
+        let mut odd = good.clone();
+        odd.splice(at..at, [0x80, 0x44]);
+        // (The thread's block and its stitches' are two bytes longer.)
+        for length in [find([0, 5, 0]), at - 7] {
+            let n = u32::from_be_bytes(odd[length..length + 4].try_into().unwrap()) + 2;
+            odd[length..length + 4].copy_from_slice(&n.to_be_bytes());
+        }
+        let read = read_stitch_file(&odd, "vp3").unwrap();
+        assert!(read.incomplete);
+        assert_eq!(read.blocks[0].runs, whole.blocks[0].runs);
         for at in 0..good.len() {
             for v in [0x00, 0x7F, 0x80, 0xFF] {
                 let mut bad = good.clone();

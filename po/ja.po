@@ -4618,6 +4618,10 @@ msgstr "ベクターアートを配置しました。参照画像を保持する
 msgid "Couldn't place {file}: {error}"
 msgstr "{file} を配置できませんでした：{error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} は破損しているか、途中で切れている可能性があります。一部のステッチが欠けているかもしれません。"
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} をダウンロード中…"
@@ -6210,7 +6214,7 @@ msgstr "ジグザグの間隔（設定しない限り幅に合わせて自動調
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "片側ごとの追加幅。サテンは描いたより細く縮みます"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "スタイル"
 

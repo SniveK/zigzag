@@ -4676,6 +4676,10 @@ msgstr "Se ha colocado el arte vectorial. Abre el SVG para conservar sus imágen
 msgid "Couldn't place {file}: {error}"
 msgstr "No se pudo colocar {file}: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "Puede que {file} esté dañado o incompleto. Podrían faltar puntadas."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "Descargando {name}…"
@@ -6290,7 +6294,7 @@ msgstr "Distancia entre zigzags (se ajusta a la anchura salvo que se fije)"
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Anchura extra por lado; los satenes encogen y quedan más estrechos que lo dibujado"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Estilo"
 

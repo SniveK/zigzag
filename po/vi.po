@@ -4618,6 +4618,10 @@ msgstr "Đã đặt hình vector vào. Mở file SVG để giữ các ảnh tham
 msgid "Couldn't place {file}: {error}"
 msgstr "Không đặt được {file}: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} có thể bị hỏng hoặc bị cắt ngắn. Có thể thiếu một số mũi thêu."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "Đang tải {name}…"
@@ -6210,7 +6214,7 @@ msgstr "Khoảng cách giữa các mũi zích zắc (tự chỉnh theo bề rộ
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Phần rộng thêm mỗi bên; satin thêu ra hẹp hơn hình vẽ"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Kiểu"
 

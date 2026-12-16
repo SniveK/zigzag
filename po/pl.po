@@ -4734,6 +4734,10 @@ msgstr "Umieszczono grafikę wektorową. Otwórz SVG, aby zachować obrazy refer
 msgid "Couldn't place {file}: {error}"
 msgstr "Nie można umieścić {file}: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "Plik {file} może być uszkodzony lub niekompletny. Może brakować części ściegów."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "Pobieranie {name}…"
@@ -6370,7 +6374,7 @@ msgstr "Odstęp między zygzakami (dopasowywany do szerokości, chyba że ustawi
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Dodatkowa szerokość z każdej strony; satyna ściąga się węziej, niż narysowano"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Styl"
 

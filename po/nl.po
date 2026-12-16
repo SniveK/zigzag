@@ -4676,6 +4676,10 @@ msgstr "De vectorillustratie is geplaatst. Open de SVG om de referentieafbeeldin
 msgid "Couldn't place {file}: {error}"
 msgstr "Kan {file} niet plaatsen: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} is mogelijk beschadigd of onvolledig. Er kunnen steken ontbreken."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} wordt gedownload…"
@@ -6290,7 +6294,7 @@ msgstr "Afstand tussen zigzags (automatisch aangepast aan de breedte, tenzij ing
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Extra breedte per kant; satijnsteken trekken smaller in dan getekend"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Stijl"
 

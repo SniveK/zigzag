@@ -221,6 +221,23 @@ impl Studio {
                 styles.entry(name.as_str()).or_insert([false; 4])[index] = true;
             }
         }
+        // A variable font is one face, listed at its usual weight, that's
+        // drawn at any its file covers. (Only where a family has no other
+        // face for the weight: it means opening the file.)
+        for f in db.faces() {
+            let italic = 2 * usize::from(f.style != usvg::fontdb::Style::Normal);
+            let lacks = |s: &[bool; 4]| s[italic] != s[italic + 1];
+            if f.families.iter().any(|(n, _)| styles.get(n.as_str()).is_some_and(lacks))
+                && let Some((lightest, heaviest)) = weights(&db, f.id)
+            {
+                for (name, _) in &f.families {
+                    if let Some(s) = styles.get_mut(name.as_str()) {
+                        s[italic] |= lightest < 600.0;
+                        s[italic + 1] |= heaviest >= 600.0;
+                    }
+                }
+            }
+        }
         let wanted = usize::from(base.bold) + 2 * usize::from(base.italic);
         let mut rows = Vec::new();
         for item in fonts.iter().filter(|f| f.have == Have::Here) {
@@ -230,6 +247,11 @@ impl Studio {
                 .unwrap_or([false; 4]);
             if item.bx || !available.contains(&true) {
                 available = [true, false, false, false];
+            }
+            // (The text's own font keeps the style it has, whatever its
+            // files say: opening this and choosing it changes nothing.)
+            if item.name == base.font {
+                available[wanted] = true;
             }
             let style = [wanted, wanted & 2, wanted & 1, 0, 1, 2, 3]
                 .into_iter()
@@ -873,7 +895,7 @@ impl Explorer {
         choose |= name.clicked();
         if !compact {
             if multi {
-                egui::ComboBox::from_id_salt("style")
+                let style = egui::ComboBox::from_id_salt("style")
                     .selected_text(style_name(row.style))
                     .width(98.)
                     .truncate()
@@ -884,6 +906,7 @@ impl Explorer {
                             }
                         }
                     });
+                ui.ctx().accesskit_node_builder(style.response.id, |n| n.set_label(tr("Style")));
             }
             let max_height = crate::lettering::max_height(&row.font.name).max(self.base.size_mm);
             let field = units::drag_mm(&mut row.height, 3.0..=max_height, 0.1)
@@ -1051,6 +1074,23 @@ impl Previews {
             .find(|(k, _)| *k == key)
             .map(|(_, p)| p.as_ref())
     }
+}
+
+/// The weights a variable font's file covers, lightest and heaviest.
+/// Looked up once for each font (its id is its own while the app runs):
+/// with a thousand fonts here, opening every file takes a while.
+fn weights(db: &usvg::fontdb::Database, id: usvg::fontdb::ID) -> Option<(f32, f32)> {
+    type Seen = HashMap<usvg::fontdb::ID, Option<(f32, f32)>>;
+    thread_local!(static SEEN: std::cell::RefCell<Seen> = Default::default());
+    if let Some(known) = SEEN.with_borrow(|s| s.get(&id).copied()) {
+        return known;
+    }
+    let found = db.with_face_data(id, |data, index| {
+        let face = ttf_parser::Face::parse(data, index).ok()?;
+        let axis = face.variation_axes().into_iter().find(|a| a.tag == ttf_parser::Tag::from_bytes(b"wght"))?;
+        Some((axis.min_value, axis.max_value))
+    });
+    SEEN.with_borrow_mut(|s| *s.entry(id).or_insert(found.flatten()))
 }
 
 fn style_name(i: usize) -> &'static str {
@@ -1398,6 +1438,39 @@ mod tests {
         h.state_mut().run_action(Action::Undo);
         h.run_steps(4);
         assert_eq!(h.state().ed.doc.lettering(0).unwrap(), before);
+    }
+
+    /// Bold is kept in a variable font, which is listed at one weight, and
+    /// offered in it; in a font without one, choosing the same font again
+    /// still changes nothing.
+    #[test]
+    fn font_explorer_keeps_the_texts_bold() {
+        for font in ["Oswald", "Fredoka", "Dancing Script", "Cookie"] {
+            let mut s = Studio::with_file(None, None);
+            let spec = TextSpec { font: font.into(), bold: true, ..lettering() };
+            s.add_lettering(&spec, (0., 0.)).unwrap();
+            let before = s.ed.doc.lettering(0).unwrap();
+            assert!(before.bold);
+            s.set_selection(&[0]);
+            s.open_font_explorer();
+            let e = s.lettering.explorer.as_ref().unwrap();
+            assert_eq!(e.spec(e.chosen), before, "{font}");
+            let row = |name: &str| e.rows.iter().find(|r| r.font.name == name).unwrap();
+            assert_eq!(row("Oswald").styles, [true, true, false, false]);
+            assert_eq!(row("Oswald").style, 1, "a bold text stays bold in Oswald");
+            assert_eq!(row("Graduate").style, 0, "Graduate has no bold");
+        }
+    }
+
+    #[test]
+    #[ignore = "timing"]
+    fn font_explorer_open_cost() {
+        let mut s = Studio::with_file(None, None);
+        for _ in 0..3 {
+            let now = std::time::Instant::now();
+            s.open_font_explorer();
+            eprintln!("{} fonts {:?}", s.lettering.explorer.as_ref().unwrap().rows.len(), now.elapsed());
+        }
     }
 
     #[test]

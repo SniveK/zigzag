@@ -4676,6 +4676,10 @@ msgstr "Le dessin vectoriel a été placé. Ouvrez le SVG pour conserver ses ima
 msgid "Couldn't place {file}: {error}"
 msgstr "Impossible d’importer {file} : {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} est peut-être endommagé ou incomplet. Il peut manquer des points."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "Téléchargement de {name}…"
@@ -6290,7 +6294,7 @@ msgstr "Distance entre les zigzags (ajustée automatiquement selon la largeur, s
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Largeur ajoutée de chaque côté ; les satins se resserrent par rapport au dessin"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Style"
 

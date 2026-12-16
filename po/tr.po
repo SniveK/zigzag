@@ -4676,6 +4676,10 @@ msgstr "Vektör çizimi yerleştirildi. Referans görsellerini korumak için SVG
 msgid "Couldn't place {file}: {error}"
 msgstr "{file} yerleştirilemedi: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} hasarlı veya eksik olabilir. Bazı dikişler eksik olabilir."
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} indiriliyor…"
@@ -6290,7 +6294,7 @@ msgstr "Zikzaklar arası mesafe (ayarlanmadıkça genişliğe göre otomatik)"
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "Her yana ek genişlik; satenler çizildiğinden daha dar çekilir"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "Stil"
 

@@ -4676,6 +4676,10 @@ msgstr "वेक्टर आर्टवर्क प्लेस किया
 msgid "Couldn't place {file}: {error}"
 msgstr "{file} प्लेस नहीं हो सकी: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} खराब या अधूरी हो सकती है। कुछ टाँके गायब हो सकते हैं।"
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} डाउनलोड हो रहा है…"
@@ -6290,7 +6294,7 @@ msgstr "ज़िगज़ैग के बीच की दूरी (सेट
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "हर तरफ़ अतिरिक्त चौड़ाई; साटन सिलने पर ड्रॉइंग से पतला हो जाता है"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "स्टाइल"
 

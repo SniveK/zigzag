@@ -4676,6 +4676,10 @@ msgstr "ভেক্টর আর্টওয়ার্ক প্লেস ক
 msgid "Couldn't place {file}: {error}"
 msgstr "{file} প্লেস করা যায়নি: {error}"
 
+#: src/studio/app.rs
+msgid "{file} may be damaged or cut short. Some stitches could be missing."
+msgstr "{file} ক্ষতিগ্রস্ত বা অসম্পূর্ণ হতে পারে। কিছু ফোঁড় না-ও থাকতে পারে।"
+
 #: src/studio/app.rs src/studio/trace_ui/models.rs
 msgid "Downloading {name}…"
 msgstr "{name} ডাউনলোড হচ্ছে…"
@@ -6290,7 +6294,7 @@ msgstr "জিগজ্যাগের মাঝের দূরত্ব (ন�
 msgid "Extra width per side; satins pull in narrower than drawn"
 msgstr "প্রতি পাশে বাড়তি চওড়া; সাটিন টান খেয়ে আঁকার চেয়ে সরু হয়"
 
-#: src/studio/dock.rs src/studio/lettering.rs
+#: src/studio/dock.rs src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Style"
 msgstr "স্টাইল"
 

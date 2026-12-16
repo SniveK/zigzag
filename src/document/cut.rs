@@ -644,7 +644,8 @@ impl Document {
     /// The Eraser: rub out `region` (rings, even-odd, design units) from
     /// the objects among `indices`. Filled shapes lose that area; lines
     /// lose the stretches where `under` holds (pieces shorter than
-    /// `min_len` go too). Text is left alone.
+    /// `min_len` go too). Text is left alone, and so is a live trace: with
+    /// nothing else under the rubbing, it says to convert it first.
     pub fn erase(
         &mut self,
         indices: &[usize],
@@ -664,7 +665,7 @@ impl Document {
         let (mut areas, mut lines) = (Vec::new(), Vec::new());
         for &i in indices {
             let Some(s) = self.shapes.get(i) else { continue };
-            if self.lettering(i).is_some() || !seen.insert(s.id.clone()) {
+            if self.lettering(i).is_some() || self.trace_id(i).is_some() || !seen.insert(s.id.clone()) {
                 continue;
             }
             let filled = self
@@ -844,6 +845,9 @@ impl Document {
             let going = self.with_outlines(&self.uid_indices(&going));
             let new = self.insert_made(made, &going)?;
             kept.extend(new.iter().map(|&i| self.shapes[i].uid));
+        }
+        if out.changed == 0 && out.gone == 0 {
+            self.require_editable_paths(self.traces_in(indices, reach))?;
         }
         out.objects = self.uid_indices(&kept);
         Ok(out)

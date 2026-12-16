@@ -408,6 +408,10 @@ pub struct Placement {
     pub height_mm: Option<f64>,
 }
 
+/// What agents and the command line are told of a file opened with
+/// [`Document::incomplete`] (the window says it in the person's language).
+pub const INCOMPLETE_FILE: &str = "The file may be damaged or cut short: some stitches could be missing.";
+
 #[derive(Clone, Debug)]
 pub struct Document {
     /// SVG source with a stable id on every drawable element.
@@ -424,6 +428,10 @@ pub struct Document {
     /// so the hoop is chosen to fit it as it opens (the app's machine's,
     /// which this file doesn't know). Cleared once chosen.
     pub hoop_to_fit: bool,
+    /// The machine file last opened or placed here is damaged or cut short
+    /// ([`crate::formats::read::StitchFile::incomplete`]), so stitches may
+    /// be missing: whoever opened it says so.
+    pub incomplete: bool,
     /// Parts removed from elements that still have another part.
     removed_parts: HashSet<(String, Part)>,
     next_uid: usize,
@@ -525,6 +533,7 @@ impl Document {
             // merged to the usual shortest, only to what a file holds.
             d.settings.min_stitch_mm = *MIN_STITCH_MM.start();
             d.hoop_to_fit = true;
+            d.incomplete = file.incomplete;
             return Ok(d);
         }
         if crate::trace::is_image(&ext) {
@@ -587,6 +596,7 @@ impl Document {
             rev: next_rev(),
             plan_rev: next_rev(),
             hoop_to_fit: false,
+            incomplete: false,
         };
         d.import(&HashMap::new())?;
         let mut b = svg::shapes_bounds(&d.shapes);
@@ -1218,6 +1228,7 @@ impl Document {
     /// machine file as [`Document::place_stitch_file`] places it. Returns
     /// the indices of the new shapes.
     pub fn place_file(&mut self, path: &Path, place: Placement) -> Result<Vec<usize>> {
+        self.incomplete = false;
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
@@ -1281,6 +1292,7 @@ impl Document {
             );
         }
         file.check_vp3_import(ext)?;
+        self.incomplete = file.incomplete;
         let svg = crate::formats::read::import_svg(file, ext, Some(&placed_group_id(name)));
         let added = self.add_svg(&svg, place)?;
         // The id keeps only words that aren't stitch settings: the group's

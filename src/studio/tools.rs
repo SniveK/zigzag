@@ -804,8 +804,8 @@ pub fn tool_specs() -> Value {
         }),
         json!({
             "name": "export",
-            "description": "Write a machine file: pes (Brother, Baby Lock), dst (Tajima, most commercial machines), exp (Melco, Bernina), jef (Janome), vp3 (Husqvarna Viking, Pfaff), pec, or pen (raw Skitch stream). Or html: a printable production worksheet (picture, size, time, and each color stop with a picture of what it sews, its thread in the chosen chart, stitches, trims and time; a client proof page can be ticked on in the page). Or all: every machine file at once (pes, dst, exp with its .inf, jef, vp3, pec), named after the design, with a README.txt saying which machines read which, the worksheet and a preview PNG, into the folder the path names (made if it isn't there) or into a zip if the path ends in .zip (what a seller of embroidery files puts in a listing). Without a format, the one the path ends in (.dst). The path always ends in its format, but for all.",
-            "inputSchema": { "type": "object", "properties": { "format": { "type": "string", "enum": ["pes", "dst", "exp", "jef", "vp3", "pec", "pen", "html", "all"] }, "path": { "type": "string", "description": "Absolute output path; or, when the person hasn't said where, a file name alone (Rose.pes, or Rose or Rose.zip for all), which goes in the exports folder they chose in Settings (Documents/ZigZag unless they chose another); the answer gives the whole path." }, "extras": { "type": "boolean", "description": "For all: also the worksheet and preview PNG. Default true." }, "objects": { "type": "boolean", "description": "Also write PATH.objects.json beside a machine file: which object each stitch, jump and trim in it is for (the objects, and the runs of commands for each, numbered as the file has them), so a checker can name the shape behind a stitch. Not for pen or html. Default false." } }, "required": ["path"] }
+            "description": "Write a machine file: pes (Brother, Baby Lock), dst (Tajima, most commercial machines), exp (Melco, Bernina), jef (Janome), vp3 (Husqvarna Viking, Pfaff), pec, or pen (raw Skitch stream). Or html: a printable production worksheet (picture, size, time, and each color stop with a picture of what it sews, its thread in the chosen chart, stitches, trims and time; a client proof page can be ticked on in the page). Or template: a printable PDF at actual size to place the hoop by: the stitches in their thread colors (or a grey silhouette, colors false), a line around them (contour or rectangle, margin_mm 0–10, default 2) and a cross at their center to line up with the hoop's marks; outline, margin_mm, paper (a4, letter) and colors apply to it, and its path ends in .pdf. Or all: every machine file at once (pes, dst, exp with its .inf, jef, vp3, pec), named after the design, with a README.txt saying which machines read which, the worksheet and a preview PNG, into the folder the path names (made if it isn't there) or into a zip if the path ends in .zip (what a seller of embroidery files puts in a listing). Without a format, the one the path ends in (.dst). The path always ends in its format, but for all (a folder or .zip) and template (.pdf).",
+            "inputSchema": { "type": "object", "properties": { "format": { "type": "string", "enum": ["pes", "dst", "exp", "jef", "vp3", "pec", "pen", "html", "template", "all"] }, "outline": { "type": "string", "enum": ["contour", "rectangle"], "description": "For template: the line follows the stitches (contour, default) or boxes them (rectangle)." }, "margin_mm": { "type": "number", "description": "For template: space between the stitches and the line, 0–10 mm. Default 2." }, "paper": { "type": "string", "enum": ["a4", "letter"], "description": "For template: the paper size. Default a4." }, "colors": { "type": "boolean", "description": "For template: the stitches in their thread colors (default true), or a grey silhouette for a black-and-white printer (false)." }, "path": { "type": "string", "description": "Absolute output path; or, when the person hasn't said where, a file name alone (Rose.pes, or Rose or Rose.zip for all), which goes in the exports folder they chose in Settings (Documents/ZigZag unless they chose another); the answer gives the whole path." }, "extras": { "type": "boolean", "description": "For all: also the worksheet and preview PNG. Default true." }, "objects": { "type": "boolean", "description": "Also write PATH.objects.json beside a machine file: which object each stitch, jump and trim in it is for (the objects, and the runs of commands for each, numbered as the file has them), so a checker can name the shape behind a stitch. Not for pen, html or template. Default false." } }, "required": ["path"] }
         }),
         json!({
             "name": "export_names",
@@ -1194,6 +1194,52 @@ pub fn tool_specs() -> Value {
         "annotations": { "readOnlyHint": true }
     }));
     Value::Array(tools)
+}
+
+
+impl Studio {
+    /// `export` as template: the printable PDF, its options checked first.
+    fn tool_export_template(&mut self, args: &Value, path: &std::path::Path) -> Result<ToolResult, String> {
+        use zigzag::formats::template::{self, MARGIN_DEFAULT_MM, MARGIN_MAX_MM, Outline, Paper, SheetError};
+        // (Present but not a string is refused, not taken for the default.)
+        let shape = match args.get("outline").map(|v| v.as_str().ok_or(v)) {
+            None | Some(Ok("contour")) => Outline::Contour,
+            Some(Ok("rectangle")) => Outline::Rectangle,
+            Some(Ok(o)) => return Err(format!("outline must be contour or rectangle, not {o:?}")),
+            Some(Err(v)) => return Err(format!("outline must be contour or rectangle, not {v}")),
+        };
+        let paper = match args.get("paper").map(|v| v.as_str().ok_or(v)) {
+            None | Some(Ok("a4")) => Paper::A4,
+            Some(Ok("letter")) => Paper::Letter,
+            Some(Ok(p)) => return Err(format!("paper must be a4 or letter, not {p:?}")),
+            Some(Err(v)) => return Err(format!("paper must be a4 or letter, not {v}")),
+        };
+        let margin = match args.get("margin_mm") {
+            None => MARGIN_DEFAULT_MM,
+            Some(v) => match v.as_f64() {
+                Some(m) if (0.0..=MARGIN_MAX_MM).contains(&m) => m,
+                Some(_) => return Err(SheetError::MarginOutOfRange.to_string()),
+                None => return Err("margin_mm must be a number".into()),
+            },
+        };
+        let colors = match args.get("colors") {
+            None => true,
+            Some(v) => v.as_bool().ok_or_else(|| format!("colors must be true or false, not {v}"))?,
+        };
+        // (The person's own design, not a lesson's copy, as `export_to` does.)
+        self.teach_own_design();
+        self.write_template(path, shape, margin, paper, colors).map_err(|e| format!("{e:#}"))?;
+        let b = template::stitch_bounds(&self.ed.design);
+        let shape = if shape == Outline::Contour { "contour" } else { "rectangle" };
+        Ok(ToolResult::text(format!(
+            "Wrote {}: a template {} \u{d7} {} mm, {shape}, margin {margin} mm, {}, {}. Print it at actual size (100%).",
+            path.display(),
+            b.width().round() as i64,
+            b.height().round() as i64,
+            paper.name(),
+            if colors { "in color" } else { "black and white" },
+        )))
+    }
 }
 
 impl Studio {
@@ -2181,13 +2227,15 @@ impl Studio {
                     .and_then(|e| {
                         zigzag::machine::profile::machine_format(&e)
                             .or((e == "html").then_some("html"))
+                            // (A template is a PDF.)
+                            .or((e == "pdf").then_some("template"))
                     });
                 let fmt = match args.get("format").and_then(Value::as_str) {
                     Some(f) => Some(f),
                     None => named.or(self.ws.machine(&self.ed).and_then(|p| p.format)),
                 };
                 let same = |f: &str| {
-                    zigzag::machine::profile::machine_format(f).or((f == "html").then_some("html"))
+                    zigzag::machine::profile::machine_format(f).or(["html", "template"].into_iter().find(|h| *h == f))
                 };
                 match path {
                     // (A machine file under another's name, or over a file
@@ -2197,7 +2245,10 @@ impl Studio {
                     _ if fmt.is_some_and(|f| named.is_none() || named != same(f)) => {
                         Err(format!(
                             "the path must end in .{}, the format {}",
-                            fmt.unwrap_or(""),
+                            match fmt {
+                                Some("template") => "pdf",
+                                f => f.unwrap_or(""),
+                            },
                             if args.get("format").is_some() {
                                 "asked for"
                             } else {
@@ -2209,6 +2260,15 @@ impl Studio {
                         "format is required: the path doesn't end in one (.pes, .dst, …) and the document has no machine that says which file it reads"
                             .into(),
                     ),
+                    Some(p) if p.is_absolute() && fmt == Some("template") => {
+                        if in_exports
+                            && let Err(e) = Self::ensure_agent_parent(&p)
+                        {
+                            Err(e)
+                        } else {
+                            self.tool_export_template(args, &p)
+                        }
+                    }
                     Some(p) if p.is_absolute() => {
                         if in_exports
                             && let Err(e) = Self::ensure_agent_parent(&p)
@@ -4749,6 +4809,74 @@ mod tests {
             &json!({ "format": "pen", "path": pen.to_str().unwrap(), "objects": true }),
         );
         assert!(r.is_error && pen.exists(), "{}", text(&r));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn export_template_writes_a_pdf() {
+        let mut s = Studio::with_file(None, None);
+        ok(s.run_tool("add_svg", &json!({ "svg": BADGE, "width_mm": 50.0 })));
+        let dir = std::env::temp_dir().join(format!("zigzag-pdf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("t.pdf");
+        let r = s.run_tool("export", &json!({ "path": out.to_str().unwrap() }));
+        assert!(!r.is_error, "{}", text(&r));
+        let said = text(&r);
+        for want in [out.to_str().unwrap(), "mm", "margin 2 mm", "contour", "in color"] {
+            assert!(said.contains(want), "{want}: {said}");
+        }
+        assert!(std::fs::read(&out).unwrap().starts_with(b"%PDF-"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn export_template_takes_its_options() {
+        let mut s = Studio::with_file(None, None);
+        ok(s.run_tool("add_svg", &json!({ "svg": BADGE, "width_mm": 50.0 })));
+        let dir = std::env::temp_dir().join(format!("zigzag-pdf-opts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("t.pdf");
+        let r = s.run_tool(
+            "export",
+            &json!({ "format": "template", "path": out.to_str().unwrap(), "outline": "rectangle", "margin_mm": 4, "paper": "letter", "colors": false }),
+        );
+        assert!(!r.is_error, "{}", text(&r));
+        let said = text(&r);
+        for want in ["rectangle", "margin 4 mm", "Letter", "black and white"] {
+            assert!(said.contains(want), "{want}: {said}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn export_template_refuses_bad_input() {
+        let mut s = Studio::with_file(None, None);
+        let dir = std::env::temp_dir().join(format!("zigzag-pdf-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("t.pdf");
+        let go = |s: &mut Studio, a: Value| s.run_tool("export", &a);
+        let p = out.to_str().unwrap();
+        // Nothing to print.
+        let r = go(&mut s, json!({ "path": p }));
+        assert!(r.is_error && text(&r).contains("nothing to print"), "{}", text(&r));
+        ok(s.run_tool("add_svg", &json!({ "svg": BADGE, "width_mm": 50.0 })));
+        let r = go(&mut s, json!({ "path": p, "margin_mm": 11 }));
+        assert!(r.is_error && text(&r).contains("between 0 and 10"), "{}", text(&r));
+        let r = go(&mut s, json!({ "path": p, "outline": "circle" }));
+        assert!(r.is_error && text(&r).contains("outline"), "{}", text(&r));
+        let r = go(&mut s, json!({ "path": p, "paper": "a3" }));
+        assert!(r.is_error && text(&r).contains("paper"), "{}", text(&r));
+        // Present but not a string: refused, not the default.
+        let r = go(&mut s, json!({ "path": p, "outline": 5 }));
+        assert!(r.is_error && text(&r).contains("outline"), "{}", text(&r));
+        let r = go(&mut s, json!({ "path": p, "paper": 5 }));
+        assert!(r.is_error && text(&r).contains("paper"), "{}", text(&r));
+        let r = go(&mut s, json!({ "path": p, "colors": "yes" }));
+        assert!(r.is_error && text(&r).contains("colors"), "{}", text(&r));
+        let png = dir.join("t.png");
+        let r = go(&mut s, json!({ "format": "template", "path": png.to_str().unwrap() }));
+        assert!(r.is_error && text(&r).contains("must end in .pdf"), "{}", text(&r));
+        assert!(!out.exists() && !png.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

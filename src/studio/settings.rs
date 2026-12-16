@@ -214,6 +214,11 @@ pub struct Prefs {
     /// stitch limits format (see `zigzag::limits`).
     pub limits: zigzag::limits::Limits,
     pub limits_name: Option<String>,
+    /// File › Print › Template: the margin, paper and colour or black and
+    /// white last saved with.
+    pub template_margin_mm: f64,
+    pub template_paper: zigzag::formats::template::Paper,
+    pub template_colors: bool,
     path: Option<PathBuf>,
 }
 
@@ -261,6 +266,9 @@ impl Default for Prefs {
             zoom_keys: crate::zoom::FIRST_KEYS,
             limits: Default::default(),
             limits_name: None,
+            template_margin_mm: zigzag::formats::template::MARGIN_DEFAULT_MM,
+            template_paper: zigzag::formats::template::Paper::A4,
+            template_colors: true,
             path: None,
         }
     }
@@ -420,6 +428,21 @@ impl Prefs {
         }
         if let Some(on) = v["fabric_list"].as_bool() {
             p.fabric_list = on;
+        }
+        if let Some(mm) = v["template_margin_mm"]
+            .as_f64()
+            .filter(|mm| (0.0..=zigzag::formats::template::MARGIN_MAX_MM).contains(mm))
+        {
+            p.template_margin_mm = mm;
+        }
+        if let Some(paper) = [zigzag::formats::template::Paper::A4, zigzag::formats::template::Paper::Letter]
+            .into_iter()
+            .find(|paper| v["template_paper"].as_str() == Some(paper.name()))
+        {
+            p.template_paper = paper;
+        }
+        if let Some(on) = v["template_colors"].as_bool() {
+            p.template_colors = on;
         }
         if let Some(keys) = v["zoom_keys"].as_array() {
             for (k, n) in p.zoom_keys.iter_mut().zip(keys) {
@@ -592,6 +615,9 @@ impl Prefs {
             "edit_connections": self.edit_connections,
             "edit_direction": self.edit_direction,
             "fabric_list": self.fabric_list,
+            "template_margin_mm": self.template_margin_mm,
+            "template_paper": self.template_paper.name(),
+            "template_colors": self.template_colors,
         });
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);

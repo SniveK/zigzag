@@ -10,6 +10,7 @@ use zigzag::editor::objects::offered_as;
 use zigzag::checks::Level;
 use zigzag::design::{self, Design};
 use zigzag::document::Document;
+use zigzag::formats::template::{self, Outline, Paper, TemplateOptions};
 use zigzag::geom::{Bounds, P};
 use zigzag::params::{Kind, Params};
 use zigzag::svg::{Geometry, Shape};
@@ -47,6 +48,8 @@ pub struct Studio {
     pub(crate) layout: crate::layout::LayoutState,
     pub(crate) images: crate::reference_images::Images,
     pub(crate) trace: Option<crate::trace_ui::TraceUi>,
+    /// File › Print › Template's window, while it's open.
+    pub(crate) template: Option<crate::template_ui::TemplateUi>,
     /// A picture being read for the Trace Image window, off the window's
     /// thread (a file in iCloud not yet downloaded can take minutes).
     pub(crate) reading_image: Option<crate::trace_ui::Reading>,
@@ -804,6 +807,7 @@ impl Studio {
             layout: Default::default(),
             images: Default::default(),
             trace: None,
+            template: None,
             reading_image: None,
             fetching: Vec::new(),
             flyouts: Default::default(),
@@ -1429,6 +1433,27 @@ impl Studio {
         Ok(())
     }
 
+    /// The printable template (English texts, as the agent reads them) at `path`.
+    pub(crate) fn write_template(
+        &mut self,
+        path: &Path,
+        shape: Outline,
+        margin_mm: f64,
+        paper: Paper,
+        colors: bool,
+    ) -> anyhow::Result<()> {
+        self.require_plan()?;
+        let title = match self.ed.doc.name.as_str() {
+            "" => "Untitled",
+            n => n,
+        };
+        let (header, footer) =
+            template::default_labels(title, template::stitch_bounds(&self.ed.design), shape, margin_mm);
+        let o = TemplateOptions { shape, margin_mm, paper, colors, header, footer };
+        zigzag::safe_write::write(path, &template::pdf(&self.ed.design, &o)?)?;
+        Ok(())
+    }
+
     /// File › Print Worksheet: write the worksheet where temporary files go
     /// and open it in the browser, whose Print button (or the browser's own
     /// print) prints it or saves it as a PDF.
@@ -1957,6 +1982,7 @@ impl eframe::App for Studio {
                 if !self.previewing()
                     && self.names_window.is_none()
                     && self.lettering.explorer.is_none()
+                    && self.template.is_none()
                     && !self.teach.busy()
                 {
                     self.run_action(a);
@@ -2762,6 +2788,7 @@ impl Studio {
         self.pattern_window(&ctx);
         self.rotate_window(&ctx);
         self.trace_window(&ctx);
+        self.template_window(&ctx);
         self.close_prompt(&ctx);
         self.quit_prompt(&ctx);
         self.settings_window(&ctx);
@@ -2835,6 +2862,7 @@ impl Studio {
             || self.previewing()
             || self.names_window.is_some()
             || self.lettering.explorer.is_some()
+            || self.template.is_some()
             || self.guide_window_open()
     }
 
@@ -2850,6 +2878,7 @@ impl Studio {
             || self.layout.cleanup_dialog.is_some()
             || self.ws.shapes.dialog.is_some()
             || self.trace.is_some()
+            || self.template.is_some()
             || self.dock_ui.flyout.is_some())
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
         {
@@ -2865,6 +2894,7 @@ impl Studio {
             if self.trace.take().is_some() {
                 self.ws.status = tr("Trace canceled.").into();
             }
+            self.template = None;
             self.dock_ui.flyout = None;
             return;
         }

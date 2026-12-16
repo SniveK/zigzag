@@ -117,6 +117,7 @@ mod threads;
 mod tool_options;
 mod tools;
 mod touch;
+mod template_ui;
 mod trace_ui;
 mod ui_scale;
 mod update;

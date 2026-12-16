@@ -72,6 +72,8 @@ pub(crate) enum Then {
     /// one.
     ImportLimits,
     ExportLimits,
+    /// File › Print › Template: where the PDF goes.
+    Template,
 }
 
 /// How this system shows a panel.
@@ -389,6 +391,7 @@ impl Studio {
         let changes = !matches!(
             then,
             Then::Export(_)
+                | Then::Template
                 | Then::LessonVideo
                 | Then::NamesFolder
                 | Then::NamesList
@@ -428,6 +431,7 @@ impl Studio {
                     Err(e) => tr!("Couldn't export {file}: {error}", file = path.display(), error = e),
                 };
             }
+            Then::Template => self.save_template(&path),
             Then::LessonVideo => self.teach_film(path),
             Then::NamesFolder => self.names_folder_chosen(path),
             Then::BrowseFolder => self.browse_to(path),

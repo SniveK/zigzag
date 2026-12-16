@@ -33,9 +33,11 @@ pub enum Action {
     Save,
     SaveAs,
     Export(&'static str),
-    /// File › Print Worksheet: the worksheet opened in the browser, which
+    /// File › Print › Worksheet: the worksheet opened in the browser, which
     /// prints it or saves it as a PDF.
     PrintWorksheet,
+    /// File › Print › Template…: a sheet at actual size to place the hoop by.
+    PrintTemplate,
     /// File › Export Names…: one machine file for each name on a list,
     /// set in the design's text (see `personalise`).
     ExportNames,
@@ -364,7 +366,13 @@ pub fn menus() -> Vec<(&'static str, Vec<Entry>)> {
                 Item(Action::Share, "Share…", None),
                 Sub("Export", export),
                 Item(Action::ExportNames, "Export Names…", None),
-                Item(Action::PrintWorksheet, "Print Worksheet…", cmd(Key::P)),
+                Sub(
+                    "Print",
+                    vec![
+                        Item(Action::PrintWorksheet, "Worksheet…", cmd(Key::P)),
+                        Item(Action::PrintTemplate, "Template…", None),
+                    ],
+                ),
                 Item(Action::SendToMachine, "Send to Machine…", None),
             ]
             .into_iter()
@@ -1019,7 +1027,7 @@ impl Studio {
                 !self.ed.doc.shapes.is_empty()
             }
             Action::FixIssues => self.can_auto_fix(),
-            Action::Export(_) | Action::PrintWorksheet | Action::PlayPause => has_design,
+            Action::Export(_) | Action::PrintWorksheet | Action::PrintTemplate | Action::PlayPause => has_design,
             Action::ExportNames => !self.ed.doc.text_objects().is_empty(),
             Action::PrevStop => has_design && self.player != Some(0),
             Action::NextStop => has_design && self.player.is_some(),
@@ -1147,7 +1155,7 @@ impl Studio {
                 !self.ed.doc.shapes.is_empty()
             }
             Action::FixIssues => self.can_auto_fix(),
-            Action::Export(_) | Action::PrintWorksheet | Action::PlayPause => has_design,
+            Action::Export(_) | Action::PrintWorksheet | Action::PrintTemplate | Action::PlayPause => has_design,
             Action::ExportNames => !self.ed.doc.text_objects().is_empty(),
             Action::PrevStop => has_design && self.player != Some(0),
             Action::NextStop => has_design && self.player.is_some(),
@@ -1368,6 +1376,7 @@ impl Studio {
             Action::SaveAs => self.save_as_dialog(),
             Action::Export(ext) => self.export_dialog(ext),
             Action::PrintWorksheet => self.print_worksheet(),
+            Action::PrintTemplate => self.open_template(),
             Action::ExportNames => self.open_names_window(),
             Action::Share => self.open_share(),
             Action::OpenFromCloud => self.open_library(),

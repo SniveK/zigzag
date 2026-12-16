@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- File › Print is a submenu: Worksheet… (⌘P) and Template…, a sheet
+  to place the hoop by: the design in its thread colors or as a grey
+  silhouette for black-and-white printers, its outline (a contour a
+  margin away from the stitches, or a rectangle), a cross at its center
+  and rulers as long as the design, on A4 or Letter, saved as a PDF to
+  print at actual size. Agents can make the same sheet by exporting as
+  template.
+
 ## 0.1.24 — 2026-12-15
 
 A small update to 0.1.23. See [0.1.23](#0123--2026-12-15) for ZigZag

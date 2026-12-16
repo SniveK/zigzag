@@ -4975,6 +4975,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "ステッチを GPU で描画しているときのみ（設定 › 一般）。"
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "糸の太さ"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "プレビューのみ。ステッチの間隔やミシン用ファイルは変わりません。"
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "リセット"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "生地の色"
 
@@ -5288,10 +5300,6 @@ msgstr "別のランダムな配置にします"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "角をドラッグします。"
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "リセット"
 
 #: src/studio/distort.rs
 msgid "Pucker"

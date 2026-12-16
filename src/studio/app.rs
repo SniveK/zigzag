@@ -3496,7 +3496,7 @@ impl Studio {
         let opts = DrawOptions {
             show_jumps: self.prefs.show_jumps && self.ws.drag.is_none() && !self.ed.plan_cut,
             limit: self.player.unwrap_or(usize::MAX),
-            thread_mm: 0.4,
+            thread_mm: self.prefs.preview_thread_mm as f32,
             view: self.ws.view_tools.stitch_view.of_stitches(),
             background: self.ed.doc.settings.cloth,
             hidden: self.hidden_text(),

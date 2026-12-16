@@ -5041,6 +5041,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "Alleen als steken op de GPU worden getekend (Instellingen › Algemeen)."
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "Draaddikte"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "Alleen voor het voorbeeld. Steekafstand en machinebestanden blijven gelijk."
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "Herstel"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "Stofkleur"
 
@@ -5356,10 +5368,6 @@ msgstr "Een andere willekeurige schikking"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "Sleep de hoeken."
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "Herstel"
 
 #: src/studio/distort.rs
 msgid "Pucker"

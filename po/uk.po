@@ -5313,6 +5313,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "Лише коли стібки відображаються за допомогою графічного процесора (Налаштування › Загальні)."
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "Товщина нитки"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "Лише для перегляду. Відстань між стібками й машинні файли не змінюються."
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "Скинути"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "Колір тканини"
 
@@ -5641,10 +5653,6 @@ msgstr "Інше випадкове розташування"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "Перетягніть кути."
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "Скинути"
 
 #: src/studio/distort.rs
 msgid "Pucker"

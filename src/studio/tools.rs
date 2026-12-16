@@ -658,6 +658,8 @@ pub fn tool_specs() -> Value {
                 "properties": {
                     "width_px": { "type": "integer", "description": "Image width, 200–2000. Default 900." },
                     "show_jumps": { "type": "boolean", "description": "Draw jump stitches. Default true." },
+                    "thread_mm": { "type": "number", "minimum": PREVIEW_THREAD_MIN_MM, "maximum": PREVIEW_THREAD_MAX_MM,
+                        "description": "Override thread width in mm for this stitch preview only. Defaults to the Studio preference (initially 0.40 mm). Does not change the design or artwork view." },
                     "fit": { "type": "string", "enum": ["design", "hoop"], "description": "Frame the design closely or show the whole hoop. Default design." },
                     "artwork": { "type": "boolean", "description": "Draw the artwork as drawn instead of the stitches. Default false." },
                     "region": {
@@ -2799,6 +2801,47 @@ mod tests {
         );
         // And a turn too far is only an angle.
         ok(s.run_tool("set_object", &json!({ "object": "bar", "angle": 1e300 })));
+    }
+
+    #[test]
+    fn preview_thread_width_only_changes_the_picture() {
+        let mut s = Studio::with_file(None, None);
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="10mm" viewBox="0 0 20 10">
+            <path id="rows_manual" d="M1 2H19 M1 3H19 M1 4H19 M1 5H19 M1 6H19" stroke="#002088" fill="none"/>
+        </svg>"##;
+        ok(s.run_tool("add_svg", &json!({"svg":svg,"replace":true})));
+        let render = |s: &mut Studio, args: Value| {
+            let r = s.run_tool("render_preview", &args);
+            assert!(!r.is_error, "{}", text(&r));
+            r.content.iter().find_map(|v| match v {
+                Content::Image(bytes) => Some(bytes.clone()),
+                _ => None,
+            }).unwrap()
+        };
+        let coords = |s: &Studio| s.ed.design.blocks.iter().map(|b| {
+            (b.color, b.runs.iter().map(|r| r.pts.clone()).collect::<Vec<_>>())
+        }).collect::<Vec<_>>();
+        let initial = render(&mut s, json!({}));
+        let before = coords(&s);
+        assert!(!before.is_empty());
+        let dst = zigzag::formats::dst::write_dst(&s.ed.design);
+        assert_eq!(initial, render(&mut s, json!({"thread_mm":0.40})));
+        let wide = render(&mut s, json!({"thread_mm":0.75}));
+        let covered = |bytes: &[u8]| resvg::tiny_skia::Pixmap::decode_png(bytes).unwrap()
+            .pixels().iter().filter(|p| p.red() < 50 && p.blue() > 90).count();
+        assert!(covered(&wide) > covered(&initial));
+        assert_eq!(initial, render(&mut s, json!({})));
+        s.prefs.preview_thread_mm = 0.75;
+        assert_eq!(wide, render(&mut s, json!({})));
+        assert_eq!(initial, render(&mut s, json!({"thread_mm":0.40})));
+        assert_eq!(s.prefs.preview_thread_mm, 0.75);
+        assert_eq!(render(&mut s, json!({"artwork":true,"thread_mm":0.05})),
+                   render(&mut s, json!({"artwork":true,"thread_mm":2.0})));
+        for w in [json!(0), json!(-1), json!(0.049), json!(2.001), json!("0.4"), json!(null)] {
+            assert!(s.run_tool("render_preview", &json!({"thread_mm":w})).is_error);
+        }
+        assert_eq!(coords(&s), before);
+        assert_eq!(zigzag::formats::dst::write_dst(&s.ed.design), dst);
     }
 
     #[test]

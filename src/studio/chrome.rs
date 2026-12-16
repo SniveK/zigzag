@@ -170,6 +170,23 @@ impl Studio {
                             self.prefs.save();
                         }
                         ui.horizontal(|ui| {
+                            use crate::tools::{PREVIEW_THREAD_DEFAULT_MM, PREVIEW_THREAD_MIN_MM, PREVIEW_THREAD_MAX_MM};
+                            ui.label(tr("Thread width"));
+                            let w = &mut self.prefs.preview_thread_mm;
+                            let value = ui.add(egui::DragValue::new(w)
+                                .range(PREVIEW_THREAD_MIN_MM..=PREVIEW_THREAD_MAX_MM)
+                                .speed(0.01).fixed_decimals(2).suffix(" mm"))
+                                .on_hover_text(tr("Preview only. Stitch spacing and machine files stay the same."));
+                            let reset = ui.add_enabled(*w != PREVIEW_THREAD_DEFAULT_MM,
+                                egui::Button::new(tr("Reset"))).clicked();
+                            if reset {
+                                *w = PREVIEW_THREAD_DEFAULT_MM;
+                            }
+                            if reset || value.drag_stopped() || (value.changed() && !value.dragged()) {
+                                self.prefs.save();
+                            }
+                        });
+                        ui.horizontal(|ui| {
                             ui.color_edit_button_srgb(&mut self.ed.doc.settings.cloth);
                             ui.label(tr("Fabric color"));
                         });

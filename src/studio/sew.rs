@@ -832,7 +832,7 @@ impl Studio {
         let opts = DrawOptions {
             show_jumps: false,
             limit: usize::MAX,
-            thread_mm: 0.4,
+            thread_mm: self.prefs.preview_thread_mm as f32,
             view: self.ws.view_tools.stitch_view.of_stitches(),
             background: cloth,
             moving: None,

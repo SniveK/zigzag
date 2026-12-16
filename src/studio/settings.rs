@@ -7,6 +7,7 @@
 
 use crate::app::Studio;
 use crate::dialog;
+use zigzag::editor::tools::agent::{PREVIEW_THREAD_DEFAULT_MM, PREVIEW_THREAD_MIN_MM, PREVIEW_THREAD_MAX_MM};
 use crate::icons::Icon;
 use crate::machines::hoop_name;
 use crate::theme::{ROW_H, caption, hline, icon_button, pal_ui, section_break, semibold, space};
@@ -110,6 +111,8 @@ pub struct Prefs {
     /// Thread): on the GPU only, where its shader builds. Off, and on the
     /// CPU, they're drawn plainly. Kept from one launch to the next.
     pub realistic_thread: bool,
+    /// Local preview only. Never saved in a design or used to plan stitches.
+    pub preview_thread_mm: f64,
     /// Shortcuts changed in Edit › Keyboard Shortcuts, by command id (""
     /// takes a command's key away); the rest keep their defaults.
     pub shortcuts: crate::shortcuts::Overrides,
@@ -224,6 +227,7 @@ impl Default for Prefs {
             compact: crate::platform::COMPACT_FIRST,
             gpu: true,
             realistic_thread: true,
+            preview_thread_mm: PREVIEW_THREAD_DEFAULT_MM,
             shortcuts: Default::default(),
             renderer: RendererChoice::Automatic,
             ai: true,
@@ -403,6 +407,11 @@ impl Prefs {
         if let Some(on) = v["advanced"].as_bool() {
             p.advanced = on;
         }
+        if let Some(width) = v["preview_thread_mm"].as_f64()
+            .filter(|w| (PREVIEW_THREAD_MIN_MM..=PREVIEW_THREAD_MAX_MM).contains(w))
+        {
+            p.preview_thread_mm = width;
+        }
         if let Some(on) = v["realistic_thread"].as_bool() {
             p.realistic_thread = on;
         }
@@ -552,6 +561,7 @@ impl Prefs {
             "layout": if self.compact { "compact" } else { "standard" },
             "gpu": self.gpu,
             "realistic_thread": self.realistic_thread,
+            "preview_thread_mm": self.preview_thread_mm,
             "shortcuts": self.shortcuts,
             "renderer": self.renderer.id(),
             "ai_features": self.ai,
@@ -2409,6 +2419,8 @@ mod tests {
         p.appearance = Appearance::Dark;
         p.gpu = false;
         assert!(p.realistic_thread);
+        assert_eq!(p.preview_thread_mm, PREVIEW_THREAD_DEFAULT_MM);
+        p.preview_thread_mm = 0.67;
         p.realistic_thread = false;
         assert_eq!(p.renderer, RendererChoice::Automatic);
         p.renderer = RendererChoice::OpenGl;
@@ -2453,7 +2465,7 @@ mod tests {
         // as it comes.
         std::fs::write(
             &file,
-            r#"{"appearance":"plaid","gpu":"yes","realistic_thread":"yes","agent_port":80,"interface_size":400,"layout":"tiny","renderer":"vulkan","exports_folder":"relative/dir"}"#,
+            r#"{"appearance":"plaid","gpu":"yes","realistic_thread":"yes","preview_thread_mm":42,"agent_port":80,"interface_size":400,"layout":"tiny","renderer":"vulkan","exports_folder":"relative/dir"}"#,
         )
         .unwrap();
         let odd = Prefs::load_from(Some(file.clone()));
@@ -2473,9 +2485,27 @@ mod tests {
         assert_eq!(odd.ui_size, 100, "a size that isn't offered");
         assert!(odd.gpu);
         assert!(odd.realistic_thread);
+        assert_eq!(odd.preview_thread_mm, PREVIEW_THREAD_DEFAULT_MM);
         assert_eq!(odd.renderer, RendererChoice::Automatic, "a renderer that isn't offered");
         assert_eq!(odd.agent_port, crate::mcp::DEFAULT_PORT);
         let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn preview_thread_width_resets_in_view_options() {
+        use egui_kittest::kittest::Queryable;
+        let mut s = Studio::with_file(None, None);
+        s.prefs.preview_thread_mm = 0.70;
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(1360.0, 860.0))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(5);
+        h.get_by_label("View Options").click();
+        h.run_steps(5);
+        assert!(h.query_by_label("Thread width").is_some());
+        h.get_by_label("Reset").click();
+        h.run_steps(4);
+        assert_eq!(h.state().prefs.preview_thread_mm, PREVIEW_THREAD_DEFAULT_MM);
     }
 
     #[test]

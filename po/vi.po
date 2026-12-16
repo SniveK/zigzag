@@ -4975,6 +4975,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "Chỉ khi mũi thêu được vẽ bằng GPU (Cài đặt › Chung)."
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "Độ dày chỉ"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "Chỉ áp dụng cho bản xem trước. Khoảng cách mũi thêu và tệp máy không thay đổi."
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "Đặt lại"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "Màu vải"
 
@@ -5288,10 +5300,6 @@ msgstr "Một cách xếp ngẫu nhiên khác"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "Kéo các góc."
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "Đặt lại"
 
 #: src/studio/distort.rs
 msgid "Pucker"

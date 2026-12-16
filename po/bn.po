@@ -5041,6 +5041,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "শুধু GPU দিয়ে স্টিচ আঁকা হলে (সেটিংস › সাধারণ)।"
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "সুতার প্রস্থ"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "শুধু প্রিভিউর জন্য। সেলাইয়ের ব্যবধান ও মেশিনের ফাইল অপরিবর্তিত থাকে।"
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "রিসেট"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "কাপড়ের রং"
 
@@ -5356,10 +5368,6 @@ msgstr "আরেকটি এলোমেলো বিন্যাস"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "কোনাগুলো টানুন।"
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "রিসেট"
 
 #: src/studio/distort.rs
 msgid "Pucker"

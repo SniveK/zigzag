@@ -4975,6 +4975,18 @@ msgid "Only when stitches are drawn on the GPU (Settings › General)."
 msgstr "仅在用 GPU 绘制针迹时可用（设置 › 通用）。"
 
 #: src/studio/chrome.rs
+msgid "Thread width"
+msgstr "绣线粗细"
+
+#: src/studio/chrome.rs
+msgid "Preview only. Stitch spacing and machine files stay the same."
+msgstr "仅用于预览。针迹间距和机器文件保持不变。"
+
+#: src/studio/chrome.rs src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
+msgid "Reset"
+msgstr "重置"
+
+#: src/studio/chrome.rs
 msgid "Fabric color"
 msgstr "面料颜色"
 
@@ -5288,10 +5300,6 @@ msgstr "换一种随机排列"
 #: src/studio/distort.rs
 msgid "Drag the corners."
 msgstr "拖移各个角。"
-
-#: src/studio/distort.rs src/studio/dock.rs src/studio/lettering.rs src/studio/simplify.rs
-msgid "Reset"
-msgstr "重置"
 
 #: src/studio/distort.rs
 msgid "Pucker"

@@ -11337,8 +11337,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "Không vừa khổ {paper}: hãy chọn {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "Không vừa khổ {paper}, kể cả khi bỏ thước."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Để vừa khổ {paper} kèm thước, hãy giảm lề xuống {margin} mm hoặc nhỏ hơn."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Không vừa khổ {paper} khi có thước bắt buộc."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

@@ -72,7 +72,10 @@ pub fn outline(area: &[Polyline], bounds: Bounds, shape: Outline, margin_mm: f64
                 .into_iter()
                 .filter_map(|p| p.into_iter().next())
                 .collect();
-            boolean::simplify_rings(&outers, 0.05)
+            // Filling the holes can leave whole islands nested inside a
+            // filled ring. Merge them before drawing the cut line.
+            let filled = boolean::normalize(&outers, FillRule::NonZero);
+            boolean::simplify_rings(&filled, 0.05)
         }
         Outline::Rectangle => rounded_box(bounds, margin_mm).into_iter().collect(),
     }
@@ -169,6 +172,8 @@ pub fn default_labels(title: &str, bounds: Bounds, shape: Outline, margin_mm: f6
 pub enum SheetError {
     Empty,
     MarginOutOfRange,
+    /// Largest margin that leaves room for a ruler, in the UI's 0.1 mm steps.
+    ReduceMargin { paper: Paper, tenths: u8 },
     /// `fits` is the other paper, when the design fits on that one.
     DoesNotFit { paper: Paper, fits: Option<Paper> },
 }
@@ -178,11 +183,17 @@ impl std::fmt::Display for SheetError {
         match self {
             SheetError::Empty => write!(f, "nothing to print: the design has no stitches"),
             SheetError::MarginOutOfRange => write!(f, "margin_mm must be between 0 and {MARGIN_MAX_MM}"),
+            SheetError::ReduceMargin { paper, tenths } => write!(
+                f,
+                "to fit on {} with a ruler, reduce the margin to {} mm or less",
+                paper.name(),
+                f64::from(*tenths) / 10.0
+            ),
             SheetError::DoesNotFit { paper, fits: Some(p) } => {
                 write!(f, "doesn't fit on {}, use {}", paper.name(), p.name())
             }
             SheetError::DoesNotFit { paper, fits: None } => {
-                write!(f, "doesn't fit on {} even without a ruler", paper.name())
+                write!(f, "doesn't fit on {} with the required ruler", paper.name())
             }
         }
     }
@@ -375,7 +386,28 @@ pub fn sheet(st: &Stitches, o: &TemplateOptions) -> Result<Sheet, SheetError> {
     };
     on(o.paper).ok_or_else(|| {
         let other = if o.paper == Paper::A4 { Paper::Letter } else { Paper::A4 };
-        SheetError::DoesNotFit { paper: o.paper, fits: on(other).map(|_| other) }
+        if on(other).is_some() {
+            return SheetError::DoesNotFit { paper: o.paper, fits: Some(other) };
+        }
+        // Arrow tips extend beyond the stitches and outline. Measure the
+        // cross and rulers alone to avoid offsetting every stitch on each
+        // trial. The current margin already failed, so search below it.
+        let frame = Stitches { bounds, ..Default::default() };
+        let mut trial = o.clone();
+        let (mut lo, mut hi) = (0, (o.margin_mm * 10.0).ceil() as u8);
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            trial.margin_mm = f64::from(mid) / 10.0;
+            if [false, true].into_iter().any(|turn| on_paper(&frame, &[], &trial, o.paper, turn).is_some()) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        match lo.checked_sub(1) {
+            Some(tenths) => SheetError::ReduceMargin { paper: o.paper, tenths },
+            None => SheetError::DoesNotFit { paper: o.paper, fits: None },
+        }
     })
 }
 
@@ -525,6 +557,17 @@ mod tests {
         let c = contour(&d, 2.0);
         assert_eq!(c.len(), 1);
         assert!(inside(&c, P::new(20.0, 20.0)));
+    }
+
+    #[test]
+    fn stitches_inside_a_closed_border_leave_no_inner_cut_line() {
+        let d = design(vec![
+            vec![(0.0, 0.0), (60.0, 0.0), (60.0, 60.0), (0.0, 60.0), (0.0, 0.0)],
+            vec![(25.0, 25.0), (35.0, 35.0)],
+        ]);
+        let rings = contour(&d, 2.0);
+        assert_eq!(rings.len(), 1);
+        assert!(inside(&rings, P::new(30.0, 30.0)));
     }
 
     #[test]
@@ -846,10 +889,17 @@ mod tests {
     /// is not fitting.
     #[test]
     fn never_both_rulers_dropped() {
-        assert_eq!(
-            make(&boxed(0.0, 0.0, 165.0, 235.0), &opts(Paper::A4, Outline::Rectangle)).err(),
-            Some(SheetError::DoesNotFit { paper: Paper::A4, fits: None })
-        );
+        let d = boxed(0.0, 0.0, 165.0, 235.0);
+        let mut o = opts(Paper::A4, Outline::Rectangle);
+        let Err(SheetError::ReduceMargin { paper: Paper::A4, tenths }) = make(&d, &o) else {
+            panic!("expected a smaller margin to be suggested");
+        };
+        o.margin_mm = f64::from(tenths) / 10.0;
+        let s = make(&d, &o).unwrap();
+        inside_margin(&s);
+        assert!(texts(&s).iter().any(|t| matches!(t.3, "165 mm" | "235 mm")));
+        o.margin_mm += 0.1;
+        assert!(make(&d, &o).is_err());
     }
 
     #[test]
@@ -869,7 +919,7 @@ mod tests {
         let e = SheetError::DoesNotFit { paper: Paper::A4, fits: Some(Paper::Letter) };
         assert_eq!(e.to_string(), "doesn't fit on A4, use Letter");
         let e = SheetError::DoesNotFit { paper: Paper::A4, fits: None };
-        assert_eq!(e.to_string(), "doesn't fit on A4 even without a ruler");
+        assert_eq!(e.to_string(), "doesn't fit on A4 with the required ruler");
     }
 
     #[test]

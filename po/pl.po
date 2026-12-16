@@ -11595,8 +11595,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "Nie mieści się na {paper}: wybierz {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "Nie mieści się na {paper}, nawet bez linijki."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Aby zmieścić szablon z linijką na papierze {paper}, zmniejsz margines do {margin} mm lub mniej."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Szablon z wymaganą linijką nie mieści się na papierze {paper}."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

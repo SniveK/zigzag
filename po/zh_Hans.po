@@ -11337,8 +11337,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "{paper} 放不下：请选择 {other}。"
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "即使不带标尺，{paper} 也放不下。"
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "要在 {paper} 上放下模板和标尺，请将边距减至 {margin} 毫米或更小。"
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "加上必需的标尺后，{paper} 纸张放不下模板。"
 
 #: src/studio/template_ui.rs
 msgid "Letter"

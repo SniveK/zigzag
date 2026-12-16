@@ -11466,8 +11466,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "{paper} üzerine sığmıyor: {other} seçin."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "{paper} üzerine cetvelsiz bile sığmıyor."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Cetvelle birlikte {paper} kağıdına sığması için kenar boşluğunu {margin} mm veya altına düşürün."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Gerekli cetvelle birlikte {paper} kağıdına sığmıyor."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

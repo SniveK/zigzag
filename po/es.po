@@ -11466,8 +11466,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "No cabe en {paper}: elige {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "No cabe en {paper}, ni siquiera sin regla."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Para que quepa en {paper} con una regla, reduce el margen a {margin} mm o menos."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "No cabe en {paper} con la regla necesaria."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

@@ -11466,8 +11466,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "Past niet op {paper}: kies {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "Past niet op {paper}, ook niet zonder liniaal."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Verklein de marge tot maximaal {margin} mm om het sjabloon met een liniaal op {paper} te laten passen."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Past met de vereiste liniaal niet op {paper}."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

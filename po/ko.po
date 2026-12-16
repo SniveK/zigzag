@@ -11337,8 +11337,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "{paper}에 맞지 않습니다: {other}을(를) 선택하세요."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "{paper}에는 눈금자 없이도 맞지 않습니다."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "눈금자와 함께 {paper}에 맞추려면 여백을 {margin} mm 이하로 줄이세요."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "필수 눈금자를 포함하면 {paper}에 맞지 않습니다."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

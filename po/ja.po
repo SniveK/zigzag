@@ -11337,8 +11337,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "{paper} に収まりません：{other} を選んでください。"
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "{paper} には、定規なしでも収まりません。"
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "定規と一緒に{paper}に収めるには、余白を{margin} mm以下にしてください。"
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "必要な定規を含めると{paper}に収まりません。"
 
 #: src/studio/template_ui.rs
 msgid "Letter"

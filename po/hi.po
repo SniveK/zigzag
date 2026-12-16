@@ -11466,8 +11466,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "{paper} पर नहीं समाता: {other} चुनें।"
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "{paper} पर नहीं समाता, रूलर हटाकर भी नहीं।"
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "रूलर सहित {paper} पर फ़िट करने के लिए मार्जिन घटाकर {margin} मिमी या उससे कम करें।"
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "आवश्यक रूलर के साथ {paper} पर फ़िट नहीं होता।"
 
 #: src/studio/template_ui.rs
 msgid "Letter"

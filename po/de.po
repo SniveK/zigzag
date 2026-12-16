@@ -11464,8 +11464,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "Passt nicht auf {paper}: Wähle {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "Passt nicht auf {paper}, auch nicht ohne Lineal."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Verringere den Rand auf höchstens {margin} mm, damit die Vorlage mit Lineal auf {paper} passt."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Passt mit dem erforderlichen Lineal nicht auf {paper}."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

@@ -84,8 +84,13 @@ fn warning(e: &SheetError) -> String {
             paper = paper_name(*paper),
             other = paper_name(*other)
         ),
+        SheetError::ReduceMargin { paper, tenths } => tr!(
+            "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less.",
+            paper = paper_name(*paper),
+            margin = f64::from(*tenths) / 10.0
+        ),
         SheetError::DoesNotFit { paper, fits: None } => {
-            tr!("Doesn't fit on {paper}, even without a ruler.", paper = paper_name(*paper))
+            tr!("Doesn't fit on {paper} with the required ruler.", paper = paper_name(*paper))
         }
     }
 }
@@ -159,7 +164,7 @@ impl Studio {
             self.ws.status = e.to_string();
             return;
         }
-        let mut t = TemplateUi {
+        self.template = Some(TemplateUi {
             from: (0, 0),
             title: String::new(),
             stitches: Stitches::default(),
@@ -170,34 +175,45 @@ impl Studio {
             made: None,
             header: String::new(),
             sheet: Err(SheetError::Empty),
-        };
-        self.take_design(&mut t);
-        t.update();
-        self.template = Some(t);
+        });
+        self.refresh_template();
     }
 
-    /// The design in front, as last planned, into the window: its sheet is
-    /// made again.
-    fn take_design(&self, t: &mut TemplateUi) {
-        t.from = (self.ed.replans, self.session.rec);
-        t.title = match self.ed.doc.name.as_str() {
-            "" => tr("Untitled").to_string(),
-            n => n.to_string(),
+    /// Preview and save use the same plan, even if the file panel returns
+    /// before the next preview frame. A rename need not cause a replan.
+    fn refresh_template(&mut self) {
+        let Some(t) = self.template.as_mut() else {
+            return;
         };
-        t.stitches = Stitches::of(&self.ed.design);
-        t.made = None;
+        let from = (self.ed.replans, self.session.rec);
+        if t.made.is_none() || t.from != from {
+            t.from = from;
+            t.stitches = Stitches::of(&self.ed.design);
+            t.made = None;
+        }
+        let title = match self.ed.doc.name.as_str() {
+            "" => tr("Untitled"),
+            n => n,
+        };
+        if t.title != title {
+            t.title = title.to_owned();
+            t.made = None;
+        }
+        t.update();
     }
 
     /// The Print Template window.
     pub fn template_window(&mut self, ctx: &egui::Context) {
-        let Some(mut t) = self.template.take() else {
+        if self.template.is_none() {
+            return;
+        }
+        let problem = self.plan_problem();
+        if problem.is_none() {
+            self.refresh_template();
+        }
+        let Some(t) = self.template.as_mut() else {
             return;
         };
-        if t.from != (self.ed.replans, self.session.rec) {
-            self.take_design(&mut t);
-        }
-        let t = self.template.insert(t);
-        t.update();
         // (A field being typed in takes Enter: see `trace_window`.)
         let typing = ctx.egui_wants_keyboard_input();
         let mut open = true;
@@ -271,16 +287,16 @@ impl Studio {
                             });
                         });
                         ui.add_space(space::S);
-                        match &t.sheet {
-                            Err(e) => {
-                                ui.label(egui::RichText::new(warning(e)).color(p.error));
-                            }
-                            Ok(_) => {
-                                theme::caption(
-                                    ui,
-                                    tr("Print at actual size (100%), then line the cross up with the hoop's center marks."),
-                                );
-                            }
+                        t.update();
+                        if let Some(message) = &problem {
+                            ui.label(egui::RichText::new(message).color(p.error));
+                        } else if let Err(e) = &t.sheet {
+                            ui.label(egui::RichText::new(warning(e)).color(p.error));
+                        } else {
+                            theme::caption(
+                                ui,
+                                tr("Print at actual size (100%), then line the cross up with the hoop's center marks."),
+                            );
                         }
                     });
                 });
@@ -289,7 +305,7 @@ impl Studio {
                     egui::vec2(ui.available_width(), 24.0),
                     egui::Layout::right_to_left(egui::Align::Center),
                     |ui| {
-                        let ready = t.sheet.is_ok();
+                        let ready = problem.is_none() && t.sheet.is_ok();
                         save = ui
                             .add_enabled(
                                 ready,
@@ -311,7 +327,7 @@ impl Studio {
                 .filter("PDF", &["pdf"])
                 .file_name(format!("{name}-template.pdf"))
                 .directory(self.export_dir());
-            self.file_dialog(req, crate::file_dialog::Then::Template);
+            self.file_dialog(req, crate::file_dialog::Then::Template { tab: self.session.rec });
         } else if cancel || !open {
             self.template = None;
         }
@@ -320,6 +336,11 @@ impl Studio {
     /// Save PDF's panel gave `path`: the sheet written there and opened.
     /// (On a failure the window stays, to try somewhere else.)
     pub(crate) fn save_template(&mut self, path: &Path) {
+        if let Err(e) = self.require_plan() {
+            self.ws.status = e.to_string();
+            return;
+        }
+        self.refresh_template();
         let Some(t) = &self.template else {
             return;
         };
@@ -418,7 +439,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("zz-template-ui-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t-template.pdf");
-        h.state_mut().file_chosen(Then::Template, Some(path.clone()), None);
+        let tab = h.state().session.rec;
+        h.state_mut().file_chosen(Then::Template { tab }, Some(path.clone()), None);
         h.run_steps(2);
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(b"%PDF-"));
@@ -490,6 +512,39 @@ mod tests {
         let t = h.state().template.as_ref().unwrap();
         assert!(t.header.contains("60 × 40 mm"), "{}", t.header);
         assert!(t.sheet.is_ok());
+    }
+
+    #[test]
+    fn saving_before_the_next_frame_uses_the_new_plan_and_options() {
+        let mut h = studio_with(SQUARE);
+        let s = h.state_mut();
+        let tab = s.session.rec;
+        let path = std::env::temp_dir().join(format!("zz-template-replan-{}.pdf", std::process::id()));
+        s.set_document(Document::from_svg(&SQUARE.replace("width=\"40\"", "width=\"60\""), "new", None).unwrap());
+        s.replan();
+        s.template.as_mut().unwrap().margin_mm = 3.5;
+        s.file_chosen(Then::Template { tab }, Some(path.clone()), None);
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let pdf = String::from_utf8_lossy(&bytes);
+        assert!(pdf.contains(r"new \267 60 \327 40 mm \267 margin 3.5 mm"), "{}", s.ws.status);
+    }
+
+    #[test]
+    fn a_different_tab_or_failed_plan_cannot_overwrite_a_pdf() {
+        let mut h = studio_with(SQUARE);
+        let tab = h.state().session.rec;
+        let path = std::env::temp_dir().join(format!("zz-template-guard-{}.pdf", std::process::id()));
+        std::fs::write(&path, b"original").unwrap();
+        h.state_mut().file_chosen(Then::Template { tab: tab.wrapping_add(1) }, Some(path.clone()), None);
+        assert_eq!(std::fs::read(&path).unwrap(), b"original");
+        h.state_mut().ed.planner.failed = true;
+        h.run_steps(2);
+        assert!(!save_enabled(&h));
+        h.state_mut().file_chosen(Then::Template { tab }, Some(path.clone()), None);
+        assert!(h.state().template.is_some());
+        assert_eq!(std::fs::read(&path).unwrap(), b"original");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

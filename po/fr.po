@@ -11466,8 +11466,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "Ne tient pas sur {paper} : choisissez {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "Ne tient pas sur {paper}, même sans règle."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Pour tenir sur du papier {paper} avec une règle, réduisez la marge à {margin} mm ou moins."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Ne tient pas sur du papier {paper} avec la règle requise."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

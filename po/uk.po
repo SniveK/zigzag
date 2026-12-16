@@ -12076,8 +12076,12 @@ msgid "Doesn't fit on {paper}: choose {other}."
 msgstr "Не вміщується на {paper}: виберіть {other}."
 
 #: src/studio/template_ui.rs
-msgid "Doesn't fit on {paper}, even without a ruler."
-msgstr "Не вміщується на {paper}, навіть без лінійки."
+msgid "To fit on {paper} with a ruler, reduce the margin to {margin} mm or less."
+msgstr "Щоб шаблон із лінійкою вмістився на {paper}, зменште поле до {margin} мм або менше."
+
+#: src/studio/template_ui.rs
+msgid "Doesn't fit on {paper} with the required ruler."
+msgstr "Шаблон з обов’язковою лінійкою не вміщується на {paper}."
 
 #: src/studio/template_ui.rs
 msgid "Letter"

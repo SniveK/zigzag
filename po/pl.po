@@ -111,13 +111,17 @@ msgstr "Eksportuj wszystkie formaty…"
 msgid "Export Names…"
 msgstr "Eksportuj imiona…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "Drukuj kartę…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "Drukuj"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "Drukuj szablon…"
+msgid "Worksheet…"
+msgstr "Karta…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "Szablon…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -5089,10 +5093,6 @@ msgstr "Pokaż lub ukryj panele"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "Udostępnij i eksportuj"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "Drukuj szablon"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11503,12 +11503,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "Drukuj szablon"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "Margines"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "Papier"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "Kolor"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "Czarno-białe"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

@@ -33,10 +33,10 @@ pub enum Action {
     Save,
     SaveAs,
     Export(&'static str),
-    /// File › Print Worksheet: the worksheet opened in the browser, which
+    /// File › Print › Worksheet: the worksheet opened in the browser, which
     /// prints it or saves it as a PDF.
     PrintWorksheet,
-    /// File › Print Template…: a sheet at actual size to place the hoop by.
+    /// File › Print › Template…: a sheet at actual size to place the hoop by.
     PrintTemplate,
     /// File › Export Names…: one machine file for each name on a list,
     /// set in the design's text (see `personalise`).
@@ -365,8 +365,13 @@ pub fn menus() -> Vec<(&'static str, Vec<Entry>)> {
                 Item(Action::Share, "Share…", None),
                 Sub("Export", export),
                 Item(Action::ExportNames, "Export Names…", None),
-                Item(Action::PrintWorksheet, "Print Worksheet…", cmd(Key::P)),
-                Item(Action::PrintTemplate, "Print Template…", None),
+                Sub(
+                    "Print",
+                    vec![
+                        Item(Action::PrintWorksheet, "Worksheet…", cmd(Key::P)),
+                        Item(Action::PrintTemplate, "Template…", None),
+                    ],
+                ),
                 Item(Action::SendToMachine, "Send to Machine…", None),
             ]
             .into_iter()

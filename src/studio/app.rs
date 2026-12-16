@@ -48,7 +48,7 @@ pub struct Studio {
     pub(crate) layout: crate::layout::LayoutState,
     pub(crate) images: crate::reference_images::Images,
     pub(crate) trace: Option<crate::trace_ui::TraceUi>,
-    /// File › Print Template's window, while it's open.
+    /// File › Print › Template's window, while it's open.
     pub(crate) template: Option<crate::template_ui::TemplateUi>,
     /// A picture being read for the Trace Image window, off the window's
     /// thread (a file in iCloud not yet downloaded can take minutes).
@@ -1431,6 +1431,7 @@ impl Studio {
         shape: Outline,
         margin_mm: f64,
         paper: Paper,
+        colors: bool,
     ) -> anyhow::Result<()> {
         self.require_plan()?;
         let title = match self.ed.doc.name.as_str() {
@@ -1439,7 +1440,7 @@ impl Studio {
         };
         let (header, footer) =
             template::default_labels(title, template::stitch_bounds(&self.ed.design), shape, margin_mm);
-        let o = TemplateOptions { shape, margin_mm, paper, header, footer };
+        let o = TemplateOptions { shape, margin_mm, paper, colors, header, footer };
         zigzag::safe_write::write(path, &template::pdf(&self.ed.design, &o)?)?;
         Ok(())
     }

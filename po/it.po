@@ -111,13 +111,17 @@ msgstr "Esporta tutti i formati…"
 msgid "Export Names…"
 msgstr "Esporta nomi…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "Stampa scheda…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "Stampa"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "Stampa sagoma…"
+msgid "Worksheet…"
+msgstr "Scheda…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "Sagoma…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -5023,10 +5027,6 @@ msgstr "Mostra o nascondi pannelli"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "Condividi ed esporta"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "Stampa sagoma"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11374,12 +11374,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "Stampa sagoma"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "Margine"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "Carta"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "Colori"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "Bianco e nero"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

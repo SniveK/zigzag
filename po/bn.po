@@ -111,13 +111,17 @@ msgstr "সব ফরম্যাটে এক্সপোর্ট…"
 msgid "Export Names…"
 msgstr "নামের তালিকা এক্সপোর্ট…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "ওয়ার্কশিট প্রিন্ট…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "প্রিন্ট"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "টেমপ্লেট প্রিন্ট করুন…"
+msgid "Worksheet…"
+msgstr "ওয়ার্কশিট…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "টেমপ্লেট…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -5023,10 +5027,6 @@ msgstr "প্যানেল দেখান বা লুকান"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "শেয়ার ও এক্সপোর্ট"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "টেমপ্লেট প্রিন্ট করুন"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11374,12 +11374,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "টেমপ্লেট প্রিন্ট করুন"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "মার্জিন"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "কাগজ"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "রঙিন"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "সাদা-কালো"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

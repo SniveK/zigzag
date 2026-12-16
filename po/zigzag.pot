@@ -108,12 +108,16 @@ msgstr ""
 msgid "Export Names…"
 msgstr ""
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
 msgstr ""
 
 #: src/studio/commands.rs
-msgid "Print Template…"
+msgid "Worksheet…"
+msgstr ""
+
+#: src/studio/commands.rs
+msgid "Template…"
 msgstr ""
 
 #: src/studio/chrome.rs src/studio/commands.rs
@@ -5019,10 +5023,6 @@ msgstr ""
 
 #: src/studio/chrome.rs
 msgid "Share and Export"
-msgstr ""
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
 msgstr ""
 
 #: src/studio/chrome.rs
@@ -11371,11 +11371,23 @@ msgid "Letter"
 msgstr ""
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr ""
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr ""
 
 #: src/studio/template_ui.rs
 msgid "Paper"
+msgstr ""
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr ""
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
 msgstr ""
 
 #: src/studio/template_ui.rs

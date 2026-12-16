@@ -111,13 +111,17 @@ msgstr "Xuất mọi định dạng…"
 msgid "Export Names…"
 msgstr "Xuất theo tên…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "In phiếu thêu…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "In"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "In mẫu định vị…"
+msgid "Worksheet…"
+msgstr "Phiếu thêu…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "Mẫu định vị…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -4957,10 +4961,6 @@ msgstr "Hiện hoặc ẩn bảng"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "Chia sẻ và xuất"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "In mẫu định vị"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11245,12 +11245,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "In mẫu định vị"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "Lề"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "Giấy"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "Màu"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "Đen trắng"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

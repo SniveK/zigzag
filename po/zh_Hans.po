@@ -111,13 +111,17 @@ msgstr "导出所有格式…"
 msgid "Export Names…"
 msgstr "导出姓名…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "打印工单…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "打印"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "打印模板…"
+msgid "Worksheet…"
+msgstr "工单…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "模板…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -4957,10 +4961,6 @@ msgstr "显示或隐藏面板"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "共享和导出"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "打印模板"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11245,12 +11245,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "打印模板"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "边距"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "纸张"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "彩色"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "黑白"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

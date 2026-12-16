@@ -62,7 +62,7 @@ pub(crate) enum Then {
     /// one.
     ImportLimits,
     ExportLimits,
-    /// File › Print Template: where the PDF goes.
+    /// File › Print › Template: where the PDF goes.
     Template,
 }
 

@@ -52,6 +52,14 @@ pub fn stitch_area(d: &Design) -> Vec<Polyline> {
     boolean::union(&parts)
 }
 
+/// Each run with its thread's colour, in mm: what the sheet draws in colour.
+pub fn stitch_lines(d: &Design) -> Vec<([u8; 3], Polyline)> {
+    d.blocks
+        .iter()
+        .flat_map(|b| b.runs.iter().map(|r| (b.color, r.pts.iter().map(|&p| p * UNIT_MM).collect())))
+        .collect()
+}
+
 /// Only the outer rings (no holes), in mm.
 pub fn outline(area: &[Polyline], bounds: Bounds, shape: Outline, margin_mm: f64) -> Vec<Polyline> {
     match shape {
@@ -134,6 +142,9 @@ pub struct TemplateOptions {
     pub shape: Outline,
     pub margin_mm: f64,
     pub paper: Paper,
+    /// The stitches in their threads' colours; otherwise a grey silhouette,
+    /// for a black-and-white printer.
+    pub colors: bool,
     pub header: String,
     pub footer: String,
 }
@@ -190,20 +201,32 @@ const RULER_PT: f64 = 7.0;
 const ARM_MM: f64 = 8.0;
 const RULER_GAP_MM: f64 = ARM_MM + 2.0;
 const PT_MM: f64 = 25.4 / 72.0;
+const BLACK: [u8; 3] = [0, 0, 0];
+/// The silhouette in black and white.
+const SILHOUETTE: [u8; 3] = [217, 217, 217];
 
 fn line(pts: Vec<P>, closed: bool, width_mm: f64) -> Mark {
-    Mark::Line { pts, closed, width_mm, gray: 0.0, dash_mm: None }
+    Mark::Line { pts, closed, width_mm, rgb: BLACK, dash_mm: None }
 }
 
 fn ruler_label(at: P, v: f64, align: Align) -> Mark {
     Mark::Text { at, size_pt: RULER_PT, align, text: format!("{} mm", v.round() as i64) }
 }
 
-/// The silhouette, the line, the cross and the chosen rulers, in design mm.
-fn body(area: &[Polyline], rings: &[Polyline], bounds: Bounds, margin: f64, h_ruler: bool, v_ruler: bool) -> Vec<Mark> {
+/// The stitches (coloured `lines`, or the grey `area`), the line, the cross
+/// and the chosen rulers, in design mm.
+fn body(st: &Stitches, rings: &[Polyline], colors: bool, margin: f64, h_ruler: bool, v_ruler: bool) -> Vec<Mark> {
+    let bounds = st.bounds;
     let (lo, hi) = (bounds.min - P::new(margin, margin), bounds.max + P::new(margin, margin));
     let c = bounds.center();
-    let mut marks = vec![Mark::Fill { rings: area.to_vec(), gray: 0.85 }];
+    let mut marks = if colors {
+        st.lines
+            .iter()
+            .map(|(rgb, pts)| Mark::Line { pts: pts.clone(), closed: false, width_mm: LINE_MM, rgb: *rgb, dash_mm: None })
+            .collect()
+    } else {
+        vec![Mark::Fill { rings: st.area.clone(), rgb: SILHOUETTE }]
+    };
     marks.extend(rings.iter().map(|r| line(r.clone(), true, 0.3)));
     // The cross, with an arrow at each tip.
     for (a, b) in [
@@ -215,7 +238,7 @@ fn body(area: &[Polyline], rings: &[Polyline], bounds: Bounds, margin: f64, h_ru
         let n = P::new(-u.y, u.x);
         for (tip, dir) in [(a, u * -1.0), (b, u)] {
             let base = tip - dir * 2.5;
-            marks.push(Mark::Fill { rings: vec![vec![tip, base + n, base - n]], gray: 0.0 });
+            marks.push(Mark::Fill { rings: vec![vec![tip, base + n, base - n]], rgb: BLACK });
         }
     }
     if h_ruler {
@@ -287,17 +310,10 @@ fn room(paper: Paper, landscape: bool) -> (f64, f64, f64, f64) {
 /// The page for `paper`, or `None` when the block does not fit it. A ruler is
 /// left out on the side that is too tight, but never both: one stays to check
 /// the scale by.
-fn on_paper(
-    area: &[Polyline],
-    rings: &[Polyline],
-    bounds: Bounds,
-    o: &TemplateOptions,
-    paper: Paper,
-    landscape: bool,
-) -> Option<Sheet> {
+fn on_paper(st: &Stitches, rings: &[Polyline], o: &TemplateOptions, paper: Paper, landscape: bool) -> Option<Sheet> {
     let (w, h, uw, uh) = room(paper, landscape);
     let build = |hr, vr| {
-        let marks = body(area, rings, bounds, o.margin_mm, hr, vr);
+        let marks = body(st, rings, o.colors, o.margin_mm, hr, vr);
         (extent(&marks), marks)
     };
     let (full, _) = build(true, true);
@@ -317,12 +333,32 @@ fn on_paper(
     Some(Sheet { width_mm: w, height_mm: h, marks })
 }
 
-/// `area` comes from [`stitch_area`] and `bounds` from [`stitch_bounds`], both
-/// in mm (the window keeps them; the export works them out on the spot).
-pub fn sheet(area: &[Polyline], bounds: Bounds, o: &TemplateOptions) -> Result<Sheet, SheetError> {
+/// What the sheet is drawn from, in mm, worked out once per design (the
+/// window keeps it; the export works it out on the spot).
+#[derive(Clone, Debug)]
+pub struct Stitches {
+    pub area: Vec<Polyline>,
+    pub lines: Vec<([u8; 3], Polyline)>,
+    pub bounds: Bounds,
+}
+
+impl Default for Stitches {
+    fn default() -> Self {
+        Stitches { area: Vec::new(), lines: Vec::new(), bounds: Bounds::empty() }
+    }
+}
+
+impl Stitches {
+    pub fn of(d: &Design) -> Self {
+        Stitches { area: stitch_area(d), lines: stitch_lines(d), bounds: stitch_bounds(d) }
+    }
+}
+
+pub fn sheet(st: &Stitches, o: &TemplateOptions) -> Result<Sheet, SheetError> {
     if !(0.0..=MARGIN_MAX_MM).contains(&o.margin_mm) {
         return Err(SheetError::MarginOutOfRange);
     }
+    let (area, bounds) = (&st.area, st.bounds);
     if bounds.is_empty() || area.is_empty() {
         return Err(SheetError::Empty);
     }
@@ -330,12 +366,12 @@ pub fn sheet(area: &[Polyline], bounds: Bounds, o: &TemplateOptions) -> Result<S
     // Upright unless the whole block doesn't fit so; then turned if it's
     // wider than tall. Then a ruler goes; and before it's said not to fit,
     // the other way round, a ruler gone too.
-    let full = extent(&body(area, &rings, bounds, o.margin_mm, true, true));
+    let full = extent(&body(st, &rings, o.colors, o.margin_mm, true, true));
     let on = |p: Paper| {
         let (_, _, uw, uh) = room(p, false);
         let upright = full.width() <= uw + 1e-9 && full.height() <= uh + 1e-9;
         let turn = !upright && full.width() > full.height();
-        on_paper(area, &rings, bounds, o, p, turn).or_else(|| on_paper(area, &rings, bounds, o, p, !turn))
+        on_paper(st, &rings, o, p, turn).or_else(|| on_paper(st, &rings, o, p, !turn))
     };
     on(o.paper).ok_or_else(|| {
         let other = if o.paper == Paper::A4 { Paper::Letter } else { Paper::A4 };
@@ -343,9 +379,9 @@ pub fn sheet(area: &[Polyline], bounds: Bounds, o: &TemplateOptions) -> Result<S
     })
 }
 
-/// For callers that do not keep the area: [`stitch_area`], [`sheet`], then the PDF.
+/// For callers that do not keep the [`Stitches`]: the sheet, then the PDF.
 pub fn pdf(d: &Design, o: &TemplateOptions) -> Result<Vec<u8>, SheetError> {
-    Ok(pdf::write(&sheet(&stitch_area(d), stitch_bounds(d), o)?))
+    Ok(pdf::write(&sheet(&Stitches::of(d), o)?))
 }
 
 #[cfg(test)]
@@ -554,13 +590,14 @@ mod tests {
             shape,
             margin_mm: 2.0,
             paper,
+            colors: false,
             header: "Head".into(),
             footer: "Foot".into(),
         }
     }
 
     fn make(d: &Design, o: &TemplateOptions) -> Result<Sheet, SheetError> {
-        sheet(&stitch_area(d), stitch_bounds(d), o)
+        sheet(&Stitches::of(d), o)
     }
 
     fn lines(s: &Sheet) -> Vec<(&Vec<P>, f64)> {
@@ -617,13 +654,13 @@ mod tests {
     fn cross_is_at_the_embroidery_center() {
         let d = boxed(30.0, 40.0, 88.0, 62.0);
         let area = stitch_area(&d);
-        let s = sheet(&area, stitch_bounds(&d), &opts(Paper::A4, Outline::Contour)).unwrap();
+        let s = make(&d, &opts(Paper::A4, Outline::Contour)).unwrap();
         // Where the area went: the silhouette is the area moved.
         let sil = s
             .marks
             .iter()
             .find_map(|m| match m {
-                Mark::Fill { rings, gray } if *gray == 0.85 => Some(rings),
+                Mark::Fill { rings, rgb } if *rgb == SILHOUETTE => Some(rings),
                 _ => None,
             })
             .unwrap();
@@ -749,7 +786,7 @@ mod tests {
                 .marks
                 .iter()
                 .filter_map(|m| match m {
-                    Mark::Fill { rings, gray } if *gray == 0.0 => Some(boxed_in(&rings[0])),
+                    Mark::Fill { rings, rgb } if *rgb == BLACK => Some(boxed_in(&rings[0])),
                     _ => None,
                 })
                 .collect();
@@ -838,13 +875,36 @@ mod tests {
     #[test]
     fn empty_design_is_refused() {
         let o = opts(Paper::A4, Outline::Contour);
-        assert_eq!(sheet(&[], Bounds::empty(), &o).err(), Some(SheetError::Empty));
+        assert_eq!(sheet(&Stitches::default(), &o).err(), Some(SheetError::Empty));
         assert_eq!(pdf(&Design::default(), &o).err(), Some(SheetError::Empty));
         let d = boxed(0.0, 0.0, 20.0, 20.0);
         for m in [11.0, -1.0, f64::NAN] {
             let o = TemplateOptions { margin_mm: m, ..o.clone() };
             assert_eq!(make(&d, &o).err(), Some(SheetError::MarginOutOfRange));
         }
+    }
+
+    /// In colour, each run is drawn in its thread's colour and there's no
+    /// grey silhouette; in black and white, the silhouette and only black.
+    #[test]
+    fn colors_draw_the_stitches_in_their_threads() {
+        let mut d = boxed(0.0, 0.0, 40.0, 30.0);
+        d.blocks[0].color = [200, 30, 60];
+        let o = TemplateOptions { colors: true, ..opts(Paper::A4, Outline::Contour) };
+        let s = make(&d, &o).unwrap();
+        let colored = s
+            .marks
+            .iter()
+            .filter(|m| matches!(m, Mark::Line { rgb: [200, 30, 60], .. }))
+            .count();
+        assert_eq!(colored, 1);
+        assert!(!s.marks.iter().any(|m| matches!(m, Mark::Fill { rgb: SILHOUETTE, .. })));
+        let s = make(&d, &opts(Paper::A4, Outline::Contour)).unwrap();
+        assert!(s.marks.iter().any(|m| matches!(m, Mark::Fill { rgb: SILHOUETTE, .. })));
+        assert!(s.marks.iter().all(|m| match m {
+            Mark::Line { rgb, .. } | Mark::Fill { rgb, .. } => *rgb == BLACK || *rgb == SILHOUETTE,
+            Mark::Text { .. } => true,
+        }));
     }
 
     #[test]

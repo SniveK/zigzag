@@ -26,9 +26,6 @@ pub enum Icon {
     /// A plug: agents connected over MCP.
     Mcp,
     Share,
-    /// A sheet with a line around a shape and a cross at its center:
-    /// File › Print Template.
-    Template,
     Send,
     ViewOptions,
     Plus,
@@ -225,7 +222,6 @@ impl Icon {
             "MachineFrame" => Icon::MachineFrame,
             "Mcp" => Icon::Mcp,
             "Share" => Icon::Share,
-            "Template" => Icon::Template,
             "Send" => Icon::Send,
             "ViewOptions" => Icon::ViewOptions,
             "Plus" => Icon::Plus,
@@ -1348,13 +1344,6 @@ pub fn draw(out: &mut Overlay, r: Rect, icon: Icon, c: Color32, pixels_per_point
             ]);
             line(&[(0.5, 0.1), (0.5, 0.64)]);
             line(&[(0.33, 0.26), (0.5, 0.1), (0.67, 0.26)]);
-        }
-        Icon::Template => {
-            // The sheet, the line around the embroidery and the cross.
-            closed(&[(0.18, 0.1), (0.82, 0.1), (0.82, 0.9), (0.18, 0.9)], None);
-            p.circle_stroke(at(0.5, 0.5), side * 0.18, s);
-            line(&[(0.5, 0.24), (0.5, 0.76)]);
-            line(&[(0.3, 0.5), (0.7, 0.5)]);
         }
         Icon::Send => {
             // Needle and thread loop.

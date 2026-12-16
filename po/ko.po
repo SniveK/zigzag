@@ -111,13 +111,17 @@ msgstr "모든 형식 내보내기…"
 msgid "Export Names…"
 msgstr "이름 내보내기…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "작업 지시서 프린트…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "프린트"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "템플릿 프린트…"
+msgid "Worksheet…"
+msgstr "작업 지시서…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "템플릿…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -4957,10 +4961,6 @@ msgstr "패널 보기 또는 숨기기"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "공유 및 내보내기"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "템플릿 프린트"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11245,12 +11245,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "템플릿 프린트"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "여백"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "용지"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "컬러"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "흑백"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

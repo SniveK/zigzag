@@ -117,13 +117,17 @@ msgstr "Експортувати усі формати…"
 msgid "Export Names…"
 msgstr "Назви експортованих файлів…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "Друкувати технологічну карту…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "Друк"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "Друкувати шаблон…"
+msgid "Worksheet…"
+msgstr "Технологічна карта…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "Шаблон…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -5295,10 +5299,6 @@ msgstr "Показати / приховати панелі"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "Поширити та експортувати"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "Друкувати шаблон"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11984,12 +11984,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "Друкувати шаблон"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "Відступ"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "Папір"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "Кольоровий"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "Чорно-білий"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

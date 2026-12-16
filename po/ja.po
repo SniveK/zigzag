@@ -111,13 +111,17 @@ msgstr "すべての形式で書き出す…"
 msgid "Export Names…"
 msgstr "名前を書き出す…"
 
-#: src/studio/commands.rs
-msgid "Print Worksheet…"
-msgstr "作業指示書をプリント…"
+#: src/studio/commands.rs src/studio/template_ui.rs
+msgid "Print"
+msgstr "プリント"
 
 #: src/studio/commands.rs
-msgid "Print Template…"
-msgstr "型紙をプリント…"
+msgid "Worksheet…"
+msgstr "作業指示書…"
+
+#: src/studio/commands.rs
+msgid "Template…"
+msgstr "型紙…"
 
 #: src/studio/chrome.rs src/studio/commands.rs
 msgid "Send to Machine…"
@@ -4957,10 +4961,6 @@ msgstr "パネルを表示/非表示"
 #: src/studio/chrome.rs
 msgid "Share and Export"
 msgstr "共有と書き出し"
-
-#: src/studio/chrome.rs src/studio/template_ui.rs
-msgid "Print Template"
-msgstr "型紙をプリント"
 
 #: src/studio/chrome.rs
 msgid "View Options"
@@ -11245,12 +11245,24 @@ msgid "Letter"
 msgstr "Letter"
 
 #: src/studio/template_ui.rs
+msgid "Print Template"
+msgstr "型紙をプリント"
+
+#: src/studio/template_ui.rs
 msgid "Margin"
 msgstr "余白"
 
 #: src/studio/template_ui.rs
 msgid "Paper"
 msgstr "用紙"
+
+#: src/studio/template_ui.rs
+msgid "Color"
+msgstr "カラー"
+
+#: src/studio/template_ui.rs
+msgid "Black & White"
+msgstr "白黒"
 
 #: src/studio/template_ui.rs
 msgid "Print at actual size (100%), then line the cross up with the hoop's center marks."

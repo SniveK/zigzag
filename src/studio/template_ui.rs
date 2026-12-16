@@ -1,6 +1,6 @@
-//! File › Print Template…: a sheet at actual size to place the hoop by,
-//! with a live preview while the outline's shape, its margin and the paper
-//! are chosen (see [`zigzag::formats::template`]). Saved as a PDF and
+//! File › Print › Template…: a sheet at actual size to place the hoop by,
+//! with a live preview while the outline's shape, its margin, the paper and
+//! colour or black and white are chosen (see [`zigzag::formats::template`]). Saved as a PDF and
 //! opened in the system's viewer.
 
 use crate::app::Studio;
@@ -8,8 +8,8 @@ use crate::theme::{self, space};
 use eframe::egui::{self, Color32, Key, Pos2, Stroke, Vec2};
 use std::path::Path;
 use zigzag::formats::pdf::{self, Mark, Sheet};
-use zigzag::formats::template::{self, MARGIN_MAX_MM, Outline, Paper, SheetError, TemplateOptions};
-use zigzag::geom::{Bounds, P, Polyline};
+use zigzag::formats::template::{self, MARGIN_MAX_MM, Outline, Paper, SheetError, Stitches, TemplateOptions};
+use zigzag::geom::P;
 use zigzag::{i18n::tr, tr};
 
 const PREVIEW: Vec2 = Vec2::new(380.0, 300.0);
@@ -18,29 +18,21 @@ const PREVIEW: Vec2 = Vec2::new(380.0, 300.0);
 const MIN_TEXT: f32 = 6.0;
 
 pub struct TemplateUi {
-    /// The plan and the tab `area` and `bounds` were taken from: either
-    /// changing (an edit, an agent's, another tab) takes them again.
+    /// The plan and the tab `stitches` were taken from: either changing
+    /// (an edit, an agent's, another tab) takes them again.
     from: (u64, u32),
     title: String,
-    /// The stitches' area, worked out once when the window opens (it can
-    /// take a while on a big design).
-    area: Vec<Polyline>,
-    bounds: Bounds,
+    /// Worked out once when the window opens (it can take a while on a big
+    /// design).
+    stitches: Stitches,
     pub(crate) shape: Outline,
     pub(crate) margin_mm: f64,
     pub(crate) paper: Paper,
+    pub(crate) colors: bool,
     /// The options `sheet` was made with, and its header.
-    made: Option<(Outline, f64, Paper)>,
+    made: Option<(Outline, f64, Paper, bool)>,
     header: String,
     sheet: Result<Sheet, SheetError>,
-    /// The toolbar button it was opened from, to hang below (None: from
-    /// the File menu, in the middle, as Share's panel does).
-    pub(crate) anchor: Option<egui::Rect>,
-    /// Put in its place yet (on its first frame; then it can be dragged).
-    placed: bool,
-    /// Where its corner goes on the next frame: hung from `anchor`, once
-    /// its first frame has said how wide it is.
-    place: Option<Pos2>,
 }
 
 impl TemplateUi {
@@ -55,11 +47,12 @@ impl TemplateUi {
             shape: self.shape,
             margin_mm: self.margin_mm,
             paper: self.paper,
+            colors: self.colors,
             header: tr!(
                 "{title} · {width} × {height} mm · margin {margin} mm · {shape}",
                 title = self.title,
-                width = self.bounds.width().round() as i64,
-                height = self.bounds.height().round() as i64,
+                width = self.stitches.bounds.width().round() as i64,
+                height = self.stitches.bounds.height().round() as i64,
                 margin = self.margin_mm,
                 shape = shape
             ),
@@ -71,10 +64,10 @@ impl TemplateUi {
     fn update(&mut self) {
         // (To the tenth the field shows, so the header says what's used.)
         self.margin_mm = (self.margin_mm * 10.0).round() / 10.0;
-        let now = (self.shape, self.margin_mm, self.paper);
+        let now = (self.shape, self.margin_mm, self.paper, self.colors);
         if self.made != Some(now) {
             let o = self.options();
-            self.sheet = template::sheet(&self.area, self.bounds, &o);
+            self.sheet = template::sheet(&self.stitches, &o);
             self.header = o.header;
             self.made = Some(now);
         }
@@ -114,22 +107,22 @@ fn paint(ui: &egui::Ui, r: egui::Rect, size_mm: (f64, f64), marks: &[Mark]) {
     painter.rect_filled(paper.translate(Vec2::new(0.0, 1.5)), 1.0, Color32::from_black_alpha(40));
     painter.rect_filled(paper, 1.0, Color32::WHITE);
     let at = |p: P| paper.min + Vec2::new(p.x as f32, p.y as f32) * s;
-    let gray = |g: f64| Color32::from_gray((g.clamp(0.0, 1.0) * 255.0).round() as u8);
+    let color = |[r, g, b]: [u8; 3]| Color32::from_rgb(r, g, b);
     for m in marks {
         match m {
-            Mark::Fill { rings, gray: g } => {
+            Mark::Fill { rings, rgb } => {
                 let mut corners = Vec::new();
                 crate::shapes_view::triangulate(rings, &mut corners);
                 let mut mesh = egui::Mesh::default();
                 for p in corners {
-                    mesh.colored_vertex(at(p), gray(*g));
+                    mesh.colored_vertex(at(p), color(*rgb));
                 }
                 mesh.indices = (0..mesh.vertices.len() as u32).collect();
                 painter.add(mesh);
             }
-            Mark::Line { pts, closed, width_mm, gray: g, .. } => {
+            Mark::Line { pts, closed, width_mm, rgb, .. } => {
                 let pts: Vec<Pos2> = pts.iter().map(|&p| at(p)).collect();
-                let stroke = Stroke::new((*width_mm as f32 * s).max(0.5), gray(*g));
+                let stroke = Stroke::new((*width_mm as f32 * s).max(0.5), color(*rgb));
                 painter.add(if *closed {
                     egui::Shape::closed_line(pts, stroke)
                 } else {
@@ -160,7 +153,7 @@ fn paint(ui: &egui::Ui, r: egui::Rect, size_mm: (f64, f64), marks: &[Mark]) {
 }
 
 impl Studio {
-    /// File › Print Template: the window, for the stitches as they are now.
+    /// File › Print › Template: the window, for the stitches as they are now.
     pub(crate) fn open_template(&mut self) {
         if let Err(e) = self.require_plan() {
             self.ws.status = e.to_string();
@@ -169,17 +162,14 @@ impl Studio {
         let mut t = TemplateUi {
             from: (0, 0),
             title: String::new(),
-            area: Vec::new(),
-            bounds: Bounds::empty(),
+            stitches: Stitches::default(),
             shape: Outline::Contour,
             margin_mm: self.prefs.template_margin_mm,
             paper: self.prefs.template_paper,
+            colors: self.prefs.template_colors,
             made: None,
             header: String::new(),
             sheet: Err(SheetError::Empty),
-            anchor: None,
-            placed: false,
-            place: None,
         };
         self.take_design(&mut t);
         t.update();
@@ -194,8 +184,7 @@ impl Studio {
             "" => tr("Untitled").to_string(),
             n => n.to_string(),
         };
-        t.area = template::stitch_area(&self.ed.design);
-        t.bounds = template::stitch_bounds(&self.ed.design);
+        t.stitches = Stitches::of(&self.ed.design);
         t.made = None;
     }
 
@@ -213,39 +202,13 @@ impl Studio {
         let typing = ctx.egui_wants_keyboard_input();
         let mut open = true;
         let (mut save, mut cancel) = (false, false);
-        // Its top right under the toolbar button's right, as Share's panel
-        // hangs; from the menu, in the middle. Each time it opens, there,
-        // not where it was last dragged to.
-        let hang = t.anchor.map(|r| egui::pos2(r.right() + 6.0, r.bottom() + 6.0));
-        let first = !std::mem::replace(&mut t.placed, true);
-        let id = egui::Id::unique("print-template-window");
-        let center = egui::pos2(ctx.content_rect().center().x, 80.0);
-        let put_at = match hang {
-            // (Its width isn't known on its first frame: near enough for one.)
-            Some(at) => t.place.take().or(first.then(|| egui::pos2(at.x - 700.0, at.y))),
-            None => first.then_some(center),
-        };
-        let mut window = egui::Window::new(tr("Print Template"))
-            .id(id)
+        let window = egui::Window::new(tr("Print Template"))
+            .id(egui::Id::unique("print-template-window"))
             .title_frame(theme::title_frame(ctx))
             .open(&mut open)
             .resizable(false)
-            .collapsible(false)
-            // (Over the bars too, as Share's panel: it hangs from the toolbar.)
-            .constrain_to(ctx.content_rect());
-        if hang.is_none() {
-            window = window.pivot(egui::Align2::CENTER_TOP).default_pos(center);
-        }
-        if let Some(at) = put_at {
-            // (Into its kept state as well: a window dragged by its title
-            // bar puts back the position it kept over `current_pos`.)
-            if let Some(mut kept) = egui::AreaState::load(ctx, id) {
-                kept.pivot_pos = Some(at);
-                ctx.memory_mut(|m| m.areas_mut().set_state(egui::LayerId::new(egui::Order::Middle, id), kept));
-            }
-            window = window.current_pos(at);
-        }
-        let shown = window
+            .collapsible(false);
+        crate::dialog::opens(window, ctx, egui::Align2::CENTER_TOP, Vec2::new(0.0, 90.0))
             .show(ctx, |ui| {
                 let p = theme::pal_ui(ui);
                 ui.horizontal_top(|ui| {
@@ -298,6 +261,14 @@ impl Studio {
                                     &[(Paper::A4, paper_name(Paper::A4)), (Paper::Letter, paper_name(Paper::Letter))],
                                 );
                             });
+                            f.row(tr("Print"), |ui, _| {
+                                theme::segmented(
+                                    ui,
+                                    "template-colors",
+                                    &mut t.colors,
+                                    &[(true, tr("Color")), (false, tr("Black & White"))],
+                                );
+                            });
                         });
                         ui.add_space(space::S);
                         match &t.sheet {
@@ -331,9 +302,6 @@ impl Studio {
                     },
                 );
             });
-        if let (true, Some(at), Some(shown), Some(t)) = (first, hang, shown, self.template.as_mut()) {
-            t.place = Some(egui::pos2(at.x - shown.response.rect.width(), at.y));
-        }
         if save {
             let name = match self.ed.doc.name.as_str() {
                 "" => "design",
@@ -355,7 +323,7 @@ impl Studio {
         let Some(t) = &self.template else {
             return;
         };
-        let (margin, paper) = (t.margin_mm, t.paper);
+        let (margin, paper, colors) = (t.margin_mm, t.paper, t.colors);
         let written = match &t.sheet {
             Ok(sheet) => zigzag::safe_write::write(path, &pdf::write(sheet)).map_err(|e| e.to_string()),
             Err(e) => Err(warning(e)),
@@ -365,6 +333,7 @@ impl Studio {
                 self.template = None;
                 self.prefs.template_margin_mm = margin;
                 self.prefs.template_paper = paper;
+                self.prefs.template_colors = colors;
                 self.prefs.save();
                 // (Not in tests: no viewer opens.)
                 if !cfg!(test) {
@@ -426,6 +395,7 @@ mod tests {
         let mut h = studio_with(SQUARE);
         assert!(selected(&h, "Contour") && !selected(&h, "Rectangle"));
         assert!(selected(&h, "A4"));
+        assert!(selected(&h, "Color") && !selected(&h, "Black & White"));
         assert!(
             h.query_all_by_label("Margin").any(|n| n.accesskit_node().numeric_value() == Some(2.0)),
             "the margin field says 2"
@@ -438,7 +408,12 @@ mod tests {
         h.run_steps(2);
         assert_eq!(h.state().template.as_ref().unwrap().shape, Outline::Rectangle);
         h.state_mut().template.as_mut().unwrap().margin_mm = 3.5;
+        h.query_all_by_label("Black & White")
+            .find(|n| n.accesskit_node().role() == eframe::egui::accesskit::Role::Tab)
+            .unwrap()
+            .click();
         h.run_steps(2);
+        assert!(!h.state().template.as_ref().unwrap().colors);
         assert!(save_enabled(&h));
         let dir = std::env::temp_dir().join(format!("zz-template-ui-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -452,32 +427,48 @@ mod tests {
         assert!(s.ws.status.starts_with("Saved the template to"), "{}", s.ws.status);
         assert_eq!(s.prefs.template_margin_mm, 3.5);
         assert_eq!(s.prefs.template_paper, Paper::A4);
+        assert!(!s.prefs.template_colors);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The toolbar's Print Template button opens the window, and a
-    /// second click shuts it.
+    /// It opens in the middle, as the other dialogs do; and there's no
+    /// toolbar button for it.
     #[test]
-    fn the_toolbar_button_opens_and_shuts_the_window() {
-        let mut h = studio_with(SQUARE);
-        h.state_mut().template = None;
-        h.run_steps(2);
-        let click = |h: &Harness<'static, Studio>| {
-            h.query_all_by_label("Print Template")
-                .find(|n| n.accesskit_node().role() == eframe::egui::accesskit::Role::Button)
-                .expect("the toolbar's Print Template button")
-                .click()
-        };
-        click(&h);
-        h.run_steps(3);
-        assert!(h.state().template.is_some(), "{}", h.state().ws.status);
-        // It hangs below the button at the window's right, not in the middle.
+    fn the_window_opens_centred() {
+        let h = studio_with(SQUARE);
         let r = h.ctx.memory(|m| m.area_rect(egui::Id::unique("print-template-window"))).unwrap();
-        let b = h.state().template.as_ref().unwrap().anchor.unwrap();
-        assert!((r.right() - b.right() - 6.0).abs() < 2.0 && (r.top() - b.bottom() - 6.0).abs() < 2.0, "{r:?} under {b:?}");
-        click(&h);
-        h.run_steps(3);
-        assert!(h.state().template.is_none());
+        let mid = h.ctx.content_rect().center().x;
+        assert!((r.center().x - mid).abs() < 2.0, "{r:?} around {mid}");
+        assert!(
+            !h.query_all_by_label("Print Template")
+                .any(|n| n.accesskit_node().role() == eframe::egui::accesskit::Role::Button),
+            "no toolbar button"
+        );
+    }
+
+    /// File › Print holds Worksheet (⌘P) and Template.
+    #[test]
+    fn file_print_is_a_submenu() {
+        use crate::commands::{Entry, menus};
+        let file = menus().into_iter().find(|(t, _)| *t == "File").unwrap().1;
+        let print = file
+            .iter()
+            .find_map(|e| match e {
+                Entry::Sub("Print", v) => Some(v),
+                _ => None,
+            })
+            .expect("File › Print");
+        let items: Vec<_> = print
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Item(a, label, sc) => Some((*a, *label, sc.is_some())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            items,
+            [(Action::PrintWorksheet, "Worksheet…", true), (Action::PrintTemplate, "Template…", false)]
+        );
     }
 
     /// The design changing while the window's open (here a whole other
@@ -485,7 +476,7 @@ mod tests {
     #[test]
     fn print_template_follows_the_design() {
         let mut h = studio_with(SQUARE);
-        let width = |h: &Harness<'_, Studio>| h.state().template.as_ref().unwrap().bounds.width();
+        let width = |h: &Harness<'_, Studio>| h.state().template.as_ref().unwrap().stitches.bounds.width();
         assert!((width(&h) - 40.0).abs() < 1.0, "{}", width(&h));
         h.state_mut().set_document(Document::from_svg(&SQUARE.replace("width=\"40\"", "width=\"60\""), "t", None).unwrap());
         for _ in 0..50 {

@@ -14,8 +14,8 @@
   stitches and their thread information.
 - **VP3** import, editing, repair and export keep thread codes, shades,
   brands, names and catalog numbers. Cloud plans carry that information
-  too. Opening a file keeps close trims and same-thread stops, reads
-  each design.
+  too. Opening a file keeps close trims and same-thread stops, and reads
+  every design in it.
 - A machine file that's damaged or cut short opens as far as it can be
   read, and ZigZag says stitches could be missing.
 - **Knife** and **Eraser** leave a live trace whole. Cutting across one

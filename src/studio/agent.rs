@@ -1685,7 +1685,12 @@ impl AgentState {
         if self.codex_info.is_some() || self.codex_rx.is_some() {
             return;
         }
-        let Some(program) = self.find(AgentKind::Codex) else {
+        // (Where it's known to be: not looked for again.)
+        let program = match &self.found[AgentKind::Codex.index()] {
+            Some(known) => known.clone(),
+            None => self.find(AgentKind::Codex),
+        };
+        let Some(program) = program else {
             return;
         };
         let (tx, rx) = mpsc::channel();
@@ -2133,8 +2138,9 @@ impl AgentState {
             && let Ok((login, found)) = rx.try_recv()
         {
             self.path = Some(login);
+            // (What's been found since it started looking stands.)
             for (slot, f) in self.found.iter_mut().zip(found) {
-                *slot = Some(f);
+                slot.get_or_insert(f);
             }
             self.lookup = None;
             self.open_on_an_installed_agent();

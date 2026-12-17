@@ -46,7 +46,20 @@ pub fn render(doc: &Document, spec: &TextSpec) -> Option<Thumbnail> {
     let mut paint = sk::Paint::default();
     let [r, g, b] = spec.color;
     paint.set_color_rgba8(r, g, b, 255);
+    let fabric = doc.settings.fabric();
     for shape in &doc.shapes {
+        // Sewn along its line, not across it: the stitches of a run are
+        // drawn one by one, a hair apart.
+        let stitch = (spec.kind == Kind::Run)
+            .then(|| (shape.params.run_len(&fabric) * 10.0 * scale) as f32)
+            .filter(|len| *len > 4.0);
+        let stroke = sk::Stroke {
+            width: (scale as f32 * 3.5).clamp(1.5, 4.0),
+            line_cap: if stitch.is_some() { sk::LineCap::Butt } else { sk::LineCap::Round },
+            line_join: sk::LineJoin::Round,
+            dash: stitch.and_then(|len| sk::StrokeDash::new(vec![len - 1.0, 1.0], 0.0)),
+            ..Default::default()
+        };
         let mut path = sk::PathBuilder::new();
         let mut contour = |line: &[crate::geom::P], close: bool| {
             for (i, p) in line.iter().enumerate() {
@@ -67,6 +80,12 @@ pub fn render(doc: &Document, spec: &TextSpec) -> Option<Thumbnail> {
                 for ring in rings {
                     contour(ring, true);
                 }
+                // Letters sewn along their outlines aren't covered.
+                if matches!(spec.kind, Kind::Run | Kind::Blanket | Kind::Couching) {
+                    let id = sk::Transform::identity();
+                    pixels.stroke_path(&path.finish()?, &paint, &stroke, id, None);
+                    continue;
+                }
                 let rule = if *rule == FillRule::EvenOdd {
                     sk::FillRule::EvenOdd
                 } else {
@@ -85,12 +104,6 @@ pub fn render(doc: &Document, spec: &TextSpec) -> Option<Thumbnail> {
                 for (line, closed) in lines {
                     contour(line, *closed);
                 }
-                let stroke = sk::Stroke {
-                    width: (scale as f32 * 3.5).clamp(1.5, 4.0),
-                    line_cap: sk::LineCap::Round,
-                    line_join: sk::LineJoin::Round,
-                    ..Default::default()
-                };
                 pixels.stroke_path(
                     &path.finish()?,
                     &paint,
@@ -171,6 +184,23 @@ fn shade(pixels: &sk::Pixmap, color: [u8; 3], kind: Kind, scale: f32) -> Vec<u8>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_is_drawn_around_the_letters_and_satin_covers_them() {
+        if std::env::var_os("ZIGZAG_FONT_DIR").is_some() {
+            return;
+        }
+        let covered = |kind| {
+            let spec = TextSpec { text: "Hello".into(), font: "Bebas Neue".into(), kind, ..TextSpec::default() };
+            let mut doc = Document::empty();
+            doc.add_lettering(&spec, (0.0, 0.0)).unwrap();
+            let t = render(&doc, &spec).unwrap();
+            t.flat().chunks_exact(4).filter(|p| p[3] > 128).count()
+        };
+        let (run, satin, fill) = (covered(Kind::Run), covered(Kind::Satin), covered(Kind::Fill));
+        assert_eq!(satin, fill);
+        assert!(run > 0 && run * 4 < satin * 3, "{run} {satin}");
+    }
 
     #[test]
     fn a_word_of_one_straight_stroke_is_drawn_and_sewn() {

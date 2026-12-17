@@ -479,11 +479,13 @@ pub(crate) fn bx_size_warning(spec: &TextSpec) -> Option<String> {
     })
 }
 
-/// A font was picked for `spec`: a single-line font made for embroidery
-/// is sewn as a run (its letters are lines, with nothing to fill). A BX
+/// A font was picked for `spec`, set in `was` before: a single-line font
+/// made for embroidery is sewn as a run (its letters are lines, with
+/// nothing to fill), and one with letters to cover after it is sewn in
+/// satin again, not as a run around their outlines. A BX
 /// font's letters are set edge to edge, as its digitizer made them to be
 /// (a script's join), at the size they were digitized.
-pub(crate) fn picked_font(spec: &mut TextSpec, fonts: &[FontItem]) {
+pub(crate) fn picked_font(spec: &mut TextSpec, was: &str, fonts: &[FontItem]) {
     spec.like = None;
     if let Some(font) = zigzag::formats::bx::font(&spec.font) {
         spec.spacing_mm = 0.0;
@@ -496,12 +498,17 @@ pub(crate) fn picked_font(spec: &mut TextSpec, fonts: &[FontItem]) {
         }
         return;
     }
-    if fonts
-        .iter()
-        .any(|f| f.embroidery && f.name.eq_ignore_ascii_case(&spec.font))
-        && matches!(spec.kind, Kind::Satin | Kind::Fill)
-    {
-        spec.kind = Kind::Run;
+    let single_line = |name: &str| {
+        fonts
+            .iter()
+            .any(|f| f.embroidery && !f.bx && f.name.eq_ignore_ascii_case(name))
+    };
+    if single_line(&spec.font) {
+        if matches!(spec.kind, Kind::Satin | Kind::Fill) {
+            spec.kind = Kind::Run;
+        }
+    } else if spec.kind == Kind::Run && single_line(was) {
+        spec.kind = TextSpec::default().kind;
     }
 }
 
@@ -519,8 +526,8 @@ impl Studio {
     pub(crate) fn use_added_font(&mut self, font: &str) {
         let fonts = self.fonts();
         if let Some(spec) = self.lettering.new.as_mut() {
-            spec.font = font.to_string();
-            picked_font(spec, &fonts);
+            let was = std::mem::replace(&mut spec.font, font.to_string());
+            picked_font(spec, &was, &fonts);
             return;
         }
         let Some(i) = self.sel_index().filter(|&i| self.ed.doc.lettering(i).is_some()) else {
@@ -537,8 +544,8 @@ impl Studio {
         let mut spec = prev_edit
             .clone()
             .unwrap_or_else(|| self.ed.doc.lettering(i).unwrap_or_default());
-        spec.font = font.to_string();
-        picked_font(&mut spec, &fonts);
+        let was = std::mem::replace(&mut spec.font, font.to_string());
+        picked_font(&mut spec, &was, &fonts);
         if let Err(e) = self.update_lettering(i, &spec) {
             if let Some(prev) = prev_edit {
                 self.lettering.edit = Some((uid, prev));
@@ -735,6 +742,7 @@ impl Studio {
                     // let grow past it, as a combo box's text otherwise is.)
                     let add = 22.0 + ui.spacing().item_spacing.x;
                     let w = (ui.available_width() - 2.0 * add).clamp(36.0, 170.0);
+                    let was = spec.font.clone();
                     let r = ui
                         .scope(|ui| {
                             ui.set_max_width(w);
@@ -747,7 +755,7 @@ impl Studio {
                         })
                         .inner;
                     if r.inner == Some(true) {
-                        picked_font(spec, fonts);
+                        picked_font(spec, &was, fonts);
                         committed = true;
                     }
                     let r = r.response.labelled_by(lid);
@@ -2130,7 +2138,7 @@ mod tests {
             ..TextSpec::default()
         };
         assert!(bx_size_warning(&spec).is_some());
-        picked_font(&mut spec, &[]);
+        picked_font(&mut spec, "", &[]);
         assert_eq!(spec.spacing_mm, 0.0);
         assert!(bx_size_warning(&spec).is_none(), "{}", spec.size_mm);
         assert!((spec.size_mm - f.cap * zigzag::formats::bx::UNIT_MM).abs() < 0.1);
@@ -3003,14 +3011,28 @@ mod editing_tests {
         let fonts = s.fonts();
         assert!(fonts.iter().any(|f| f.name == "Hershey Sans" && f.embroidery));
         let mut spec = s.ed.doc.lettering(0).unwrap();
-        spec.font = "Hershey Sans".into();
-        picked_font(&mut spec, &fonts);
+        let was = std::mem::replace(&mut spec.font, "Hershey Sans".into());
+        picked_font(&mut spec, &was, &fonts);
         s.update_lettering(0, &spec).unwrap();
         h.run_steps(2);
         let s = h.state();
         assert!(s.ed.doc.shapes[0].is_single_line());
         assert_eq!(s.ed.doc.lettering(0).unwrap().kind, Kind::Run);
         assert_eq!(s.ed.doc.shapes[0].params.kind, Some(Kind::Run));
+        // Another of them is a run too; a font with letters to cover is
+        // sewn in satin again.
+        let mut pick = |font: &str| {
+            let was = std::mem::replace(&mut spec.font, font.into());
+            picked_font(&mut spec, &was, &fonts);
+            spec.kind
+        };
+        assert_eq!(pick("EMS Readability"), Kind::Run);
+        assert_eq!(pick("Bebas Neue"), Kind::Satin);
+        // A run that was chosen for such a font stays one.
+        spec.kind = Kind::Run;
+        let was = std::mem::replace(&mut spec.font, "Cookie".into());
+        picked_font(&mut spec, &was, &fonts);
+        assert_eq!(spec.kind, Kind::Run);
     }
 
     #[test]

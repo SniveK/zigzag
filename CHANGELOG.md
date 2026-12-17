@@ -10,7 +10,11 @@
   The preview and **Use Font** follow your edits, with a warning when
   the scale may affect stitch quality. Drag the bar between the preview
   and the list to make either taller; double-click it to put it back.
+  The list is in name order and stays put when you pick a font, and
+  shows running stitch as it's sewn.
   Text in a font you don't have keeps it until you pick another.
+- Changing text from a single-line font to an ordinary one sews it in
+  satin again, not as a run around its letters.
 - **Knife** and **Eraser** split satin columns across both rails and
   keep the rungs with their sections. **Divide** separates the remaining
   sections of a path in sewing order. Cutting preserves fine running

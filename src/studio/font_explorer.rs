@@ -157,6 +157,7 @@ pub(crate) struct Explorer {
     base: TextSpec,
     params: Option<Params>,
     settings: Settings,
+    fonts: std::sync::Arc<[FontItem]>,
     rows: Vec<Row>,
     chosen: usize,
     other: Option<usize>,
@@ -167,8 +168,9 @@ pub(crate) struct Explorer {
     search: String,
     category: Category,
     show_incompatible: bool,
-    supported: Vec<bool>,
-    checking: Option<mpsc::Receiver<bool>>,
+    /// Whether each font has the preview text's letters, as it's found out.
+    supported: Vec<Option<bool>>,
+    checking: Option<mpsc::Receiver<(usize, bool)>>,
     classifying: Option<mpsc::Receiver<(usize, Option<Category>)>>,
     classified: bool,
     previews: Option<Previews>,
@@ -177,7 +179,15 @@ pub(crate) struct Explorer {
     /// and how tall it was when the bar below it was taken hold of.
     share: Option<f32>,
     split_from: f32,
+    /// The rows listed, how far they're scrolled, and the row at the top
+    /// with how much of it is past it: kept there while others come and go.
+    listed: Vec<usize>,
+    scroll: f32,
+    anchor: (usize, f32),
 }
+
+/// How tall a font is in the list.
+const ROW: f32 = 70.;
 
 /// The preview and the list share this much less than the room they're in:
 /// what's between them, which is dragged to make one taller.
@@ -300,7 +310,7 @@ impl Studio {
             let height = if item.bx && item.name != base.font {
                 let mut spec = base.clone();
                 spec.font.clone_from(&item.name);
-                crate::lettering::picked_font(&mut spec, std::slice::from_ref(item));
+                crate::lettering::picked_font(&mut spec, &base.font, std::slice::from_ref(item));
                 spec.size_mm
             } else {
                 base.size_mm
@@ -318,8 +328,8 @@ impl Studio {
         if rows.is_empty() {
             return;
         }
-        // The text's font isn't here: it's listed all the same (first, as
-        // the text's font is), so it's kept unless another is picked.
+        // The text's font isn't here: it's listed all the same, so it's
+        // kept unless another is picked.
         if !rows.iter().any(|r| r.font.name == base.font) {
             let mut styles = [false; 4];
             styles[wanted] = true;
@@ -340,20 +350,10 @@ impl Studio {
                 missing: svg::font_like(&base.font).is_none(),
             });
         }
-        // The current family and ZigZag's own fonts, followed by the rest
-        // in name order. Keep positions stable when selecting another row.
-        let bundled = svg::bundled_font_dir()
-            .map(|d| crate::fonts::bundled_list(&d))
-            .unwrap_or_default();
-        rows.sort_by_cached_key(|r| {
-            if r.font.name == base.font {
-                0
-            } else if bundled.iter().any(|(f, _)| f == &r.font.name) {
-                1
-            } else {
-                2
-            }
-        });
+        // In name order, whatever is picked: the list opens at the text's
+        // own font, with the one before it in view.
+        rows.sort_by(|a, b| (&a.search, &a.font.name).cmp(&(&b.search, &b.font.name)));
+        let chosen = rows.iter().position(|r| r.font.name == base.font).unwrap_or(0);
         self.lettering.explorer = Some(Explorer {
             tab: self.active_tab(),
             uid,
@@ -368,8 +368,9 @@ impl Studio {
             base,
             params,
             settings: self.ed.doc.settings.clone(),
+            fonts,
             rows,
-            chosen: 0,
+            chosen,
             revision: 0,
             search: String::new(),
             category: Category::All,
@@ -382,6 +383,9 @@ impl Studio {
             changed_at: f64::NEG_INFINITY,
             share: self.prefs.font_preview_share,
             split_from: 0.,
+            listed: Vec::new(),
+            scroll: 0.,
+            anchor: (chosen, -ROW),
         });
     }
 
@@ -473,7 +477,7 @@ impl Explorer {
         spec.bold = row.style & 1 != 0;
         spec.italic = row.style & 2 != 0;
         if spec.font != self.base.font {
-            crate::lettering::picked_font(&mut spec, std::slice::from_ref(&row.font));
+            crate::lettering::picked_font(&mut spec, &self.base.font, &self.fonts);
         }
         spec.size_mm = row.height;
         spec
@@ -507,31 +511,38 @@ impl Explorer {
     fn check_fonts(&mut self, ctx: &egui::Context) {
         if self.supported.is_empty() {
             let text = self.base.case.apply(&self.word);
-            let mut names = self.rows.iter().map(|r| &r.font.name);
-            // At most six visible list rows and two comparison panes.
-            self.supported.extend(
-                names
-                    .by_ref()
-                    .take(8)
-                    .map(|name| svg::font_lacks(name, &text).is_empty()),
-            );
-            let rest: Vec<_> = names.cloned().collect();
+            self.supported = vec![None; self.rows.len()];
+            // The ones in view first: six rows of the list and what's in
+            // the preview. Then outward from there.
+            let panes: Vec<_> = self.panes().into_iter().flatten().collect();
+            let middle = self.anchor.0 + 2;
+            let mut order: Vec<_> = (0..self.rows.len()).collect();
+            order.sort_by_key(|&i| (!panes.contains(&i), i.abs_diff(middle)));
+            let rest = order.split_off(order.len().min(8));
+            for i in order {
+                let lacks = svg::font_lacks(&self.rows[i].font.name, &text);
+                self.supported[i] = Some(lacks.is_empty());
+            }
             if !rest.is_empty() {
-                let results = rest
+                let names: Vec<_> = rest
                     .into_iter()
-                    .map(move |name| svg::font_lacks(&name, &text).is_empty());
+                    .map(|i| (i, self.rows[i].font.name.clone()))
+                    .collect();
+                let results = names
+                    .into_iter()
+                    .map(move |(i, name)| (i, svg::font_lacks(&name, &text).is_empty()));
                 self.checking = Some(scan_fonts(ctx, results));
             }
         }
         if let Some(rx) = &self.checking {
             loop {
                 match rx.try_recv() {
-                    Ok(supported) => self.supported.push(supported),
+                    Ok((i, supported)) => self.supported[i] = Some(supported),
                     Err(mpsc::TryRecvError::Empty) => break,
                     Err(mpsc::TryRecvError::Disconnected) => {
                         self.checking = None;
                         // If the worker couldn't run, leave unchecked fonts available.
-                        self.supported.resize(self.rows.len(), true);
+                        self.supported.iter_mut().for_each(|s| *s = s.or(Some(true)));
                         break;
                     }
                 }
@@ -573,7 +584,7 @@ impl Explorer {
         let width = ui.available_width();
         let p = theme::pal_ui(ui);
         let mut edited = false;
-        let mut reset = first;
+        let mut reset = false;
         let old_category = self.category;
         let label = |ui: &mut egui::Ui, s: &str| {
             ui.label(egui::RichText::new(s).size(12.).color(p.secondary))
@@ -668,11 +679,9 @@ impl Explorer {
                 },
             );
         });
-        reset |= ui
-            .checkbox(&mut self.show_incompatible, tr("Show incompatible fonts"))
-            .changed();
+        ui.checkbox(&mut self.show_incompatible, tr("Show incompatible fonts"));
         ui.add_space(4.);
-        (edited, reset || edited || self.category != old_category)
+        (edited, reset || self.category != old_category)
     }
     pub(crate) fn capture(&mut self, view: &str) {
         if view == "font-compare" {
@@ -736,10 +745,8 @@ impl Explorer {
                     c => r.category == Some(c),
                 };
                 (category
-                    && (all || self.supported.get(i) == Some(&true))
-                    && r.search.contains(&search)
-                    && i != self.chosen
-                    && self.other != Some(i))
+                    && (all || self.supported.get(i) == Some(&Some(true)))
+                    && r.search.contains(&search))
                 .then_some(i)
             })
             .collect()
@@ -793,7 +800,8 @@ impl Explorer {
         self.classify(&ctx);
         let mut listed = self.filtered();
         if compare != self.other.is_some() {
-            self.compare(listed.first().copied().filter(|_| compare));
+            let next = listed.iter().copied().find(|&i| i != self.chosen);
+            self.compare(next.filter(|_| compare));
             compare = self.other.is_some();
             listed = self.filtered();
         }
@@ -1098,8 +1106,19 @@ impl Explorer {
             .id_salt("font-rows")
             .max_height(height)
             .auto_shrink([false, false]);
-        if reset {
-            list = list.vertical_scroll_offset(0.);
+        // Searched, it starts at the top. Otherwise the row at the top is
+        // left there, however many come and go above it.
+        let moved = reset || self.listed != listed;
+        if moved {
+            let offset = if reset {
+                0.
+            } else {
+                let (row, past) = self.anchor;
+                listed.partition_point(|&i| i < row) as f32 * ROW + past
+            };
+            self.scroll = offset.clamp(0., (listed.len() as f32 * ROW - height).max(0.));
+            self.listed = listed.to_vec();
+            list = list.vertical_scroll_offset(self.scroll);
         }
         let area = Rect::from_min_size(ui.cursor().min, vec2(width, height));
         let view = View {
@@ -1108,15 +1127,19 @@ impl Explorer {
         };
         let ground = Ground::of(&self.settings);
         let ink = label_color(ground);
+        let accent = theme::pal_ui(ui).accent;
         cloth_view::fill(ui.painter(), area, 7., area, &view, ground);
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.;
-            let row_h = 70.;
-            list.show_rows(ui, row_h, listed.len().max(1), |ui, range| {
+            if moved {
+                // (It would spring back from what was the end until now.)
+                ui.spacing_mut().scroll.kinetic.rubber_band = false;
+            }
+            let out = list.show_rows(ui, ROW, listed.len().max(1), |ui, range| {
                 if listed.is_empty() {
                     if !self.show_incompatible
                         && !self.word.trim().is_empty()
-                        && self.supported.len() < self.rows.len()
+                        && (self.supported.is_empty() || self.supported.contains(&None))
                     {
                         egui::Spinner::new().color(ink).paint_at(
                             ui,
@@ -1143,7 +1166,7 @@ impl Explorer {
                 // or filter change the worker drops the old predictions.
                 let delta = range.start as isize - previews.first_row as isize;
                 previews.first_row = range.start;
-                if !reset && delta != 0 {
+                if !moved && delta != 0 {
                     let n = delta.unsigned_abs().min(range.len());
                     let next = if delta > 0 {
                         range.end..(range.end + n).min(listed.len())
@@ -1155,10 +1178,16 @@ impl Explorer {
                 for k in range {
                     let i = listed[k];
                     let (rect, pick) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
+                        ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
                     let row = &self.rows[i];
+                    let (chosen, beside) = (i == self.chosen, self.other == Some(i));
                     pick.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::Role::Button, true, &row.font.name)
+                        egui::WidgetInfo::selected(
+                            egui::Role::Button,
+                            true,
+                            chosen || beside,
+                            &row.font.name,
+                        )
                     });
                     let painter = ui
                         .painter()
@@ -1170,9 +1199,18 @@ impl Explorer {
                             egui::Stroke::new(1., ink.gamma_multiply(0.10)),
                         );
                     }
+                    // (What's in the preview stays in its place here, marked:
+                    // nothing moves when another is picked.)
+                    if chosen || beside {
+                        painter.rect_filled(
+                            rect.shrink2(vec2(6., 5.)),
+                            6.,
+                            if chosen { accent.gamma_multiply(0.16) } else { ink.gamma_multiply(0.07) },
+                        );
+                    }
                     let name_w = (width * 0.28).max(108.);
                     let name = rect.with_max_x(rect.left() + name_w - 8.);
-                    let font = if pick.hovered() {
+                    let font = if pick.hovered() || chosen {
                         theme::semibold(14.)
                     } else {
                         FontId::proportional(14.)
@@ -1213,6 +1251,13 @@ impl Explorer {
                     }
                 }
             });
+            let y = out.state.clamped_offset().y;
+            if (reset || y != self.scroll)
+                && let Some(&row) = listed.get((y / ROW) as usize)
+            {
+                self.anchor = (row, y % ROW);
+            }
+            self.scroll = y;
         });
     }
 }
@@ -1304,6 +1349,34 @@ mod tests {
     use super::*;
     use crate::commands::Action;
     use egui_kittest::{Harness, kittest::Queryable};
+
+    /// Search for a font, until it's been looked at and is listed.
+    fn search(h: &mut Harness<'_, Studio>, name: &str) {
+        h.state_mut().lettering.explorer.as_mut().unwrap().search = name.into();
+        for _ in 0..1000 {
+            h.run_steps(2);
+            if h.query_by_label(name).is_some() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("{name} isn't listed");
+    }
+
+    /// Only the fonts that come with ZigZag: what's in view is the same on
+    /// every computer.
+    fn only_bundled(s: &mut Studio) {
+        let bundled = crate::fonts::bundled_list(&svg::bundled_font_dir().unwrap());
+        let e = s.lettering.explorer.as_mut().unwrap();
+        let chosen = e.rows[e.chosen].font.name.clone();
+        e.rows.retain(|r| r.font.name == chosen || bundled.iter().any(|(f, _)| *f == r.font.name));
+        e.chosen = e.rows.iter().position(|r| r.font.name == chosen).unwrap();
+        e.anchor.0 = e.chosen;
+        // (Rows are known by their number: start again.)
+        e.supported.clear();
+        e.checking = None;
+        e.revision += 1;
+    }
 
     #[test]
     #[ignore = "timed scroll benchmark, run with --ignored --nocapture"]
@@ -1403,6 +1476,7 @@ mod tests {
         let mut s = Studio::with_file(None, None);
         s.lettering.new = Some(lettering());
         s.open_font_explorer();
+        only_bundled(&mut s);
         let mut h = Harness::builder()
             .with_size(vec2(1360., 860.))
             .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
@@ -1508,17 +1582,90 @@ mod tests {
     }
 
     #[test]
+    fn font_explorer_list_is_in_name_order_and_stays_put() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(TextSpec { font: "EMS Tech".into(), ..lettering() });
+        s.open_font_explorer();
+        let e = s.lettering.explorer.as_ref().unwrap();
+        let names: Vec<_> = e.rows.iter().map(|r| r.font.name.to_lowercase()).collect();
+        assert!(names.is_sorted(), "{names:?}");
+        assert_eq!(e.rows[e.chosen].font.name, "EMS Tech");
+        let mut h = Harness::builder()
+            .with_size(vec2(1360., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        // Where a font is in the list (its name's in the preview too, if
+        // it's the one picked).
+        let place = |h: &Harness<'_, Studio>, name: &str| {
+            let top = h.get_by_label("Preview height").rect().bottom();
+            h.query_all_by_label(name).map(|n| n.rect().top() - top).max_by(f32::total_cmp)
+        };
+        // It opens at the text's font, and that stays where it is while the
+        // rest are looked through.
+        h.run_steps(4);
+        let at = place(&h, "EMS Tech").unwrap();
+        for _ in 0..1000 {
+            h.run_steps(1);
+            let e = h.state().lettering.explorer.as_ref().unwrap();
+            assert_eq!(place(&h, "EMS Tech"), Some(at), "{:?} {}", e.anchor, e.listed.len());
+            if e.checking.is_none() && !e.supported.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        // Picked, a font is marked where it is; nothing moves.
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        let before = e.filtered();
+        assert!(before.is_sorted() && before.contains(&e.chosen));
+        let k = before.iter().position(|&i| i == e.chosen).unwrap();
+        let next = e.rows[before[k + 1]].font.name.clone();
+        let there = place(&h, &next).unwrap();
+        assert!((there - at - ROW).abs() < 1., "{at} {there}");
+        h.get_by_label(&next).click();
+        h.run_steps(4);
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert_eq!(e.rows[e.chosen].font.name, next);
+        assert_eq!(e.filtered(), before);
+        assert_eq!(place(&h, "EMS Tech"), Some(at));
+        assert_eq!(place(&h, &next), Some(there));
+        // Side by side starts with another font, not the same one twice.
+        h.get_by_label("Side by Side").click();
+        h.run_steps(4);
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert!(e.other.is_some_and(|o| o != e.chosen));
+        assert_eq!(e.filtered(), before);
+    }
+
+    #[test]
+    fn font_explorer_sews_ordinary_letters_in_satin_after_a_single_line_font() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(TextSpec {
+            font: "EMS Readability".into(),
+            kind: zigzag::params::Kind::Run,
+            ..lettering()
+        });
+        s.open_font_explorer();
+        let e = s.lettering.explorer.as_ref().unwrap();
+        let kind = |name: &str| e.spec(e.rows.iter().position(|r| r.font.name == name).unwrap()).kind;
+        assert_eq!(kind("EMS Readability"), zigzag::params::Kind::Run);
+        assert_eq!(kind("EMS Tech"), zigzag::params::Kind::Run);
+        assert_eq!(kind("Bebas Neue"), zigzag::params::Kind::Satin);
+    }
+
+    #[test]
     fn font_explorer_filters_by_preview_text_and_can_show_incompatible_fonts() {
         let mut s = Studio::with_file(None, None);
         s.lettering.new = Some(lettering());
         s.open_font_explorer();
         let e = s.lettering.explorer.as_mut().unwrap();
+        let i = e.rows.iter().position(|r| r.font.name == "Bebas Neue").unwrap();
+        e.rows.swap(0, i);
         // Keep the target past the first screen so this exercises the
         // background scan, without depending on the system's fonts.
         let i = e.rows.iter().position(|r| r.font.name == "Hershey Sans").unwrap();
         let target = e.rows.remove(i);
         e.rows.truncate(8);
         e.rows.push(target);
+        (e.chosen, e.anchor) = (0, (0, 0.));
         e.search = "hershey sans".into();
         let mut h = Harness::builder()
             .with_size(vec2(1100., 760.))
@@ -1527,7 +1674,7 @@ mod tests {
             for _ in 0..150 {
                 h.run_steps(2);
                 let e = h.state().lettering.explorer.as_ref().unwrap();
-                if e.supported.len() == e.rows.len() {
+                if !e.supported.is_empty() && !e.supported.contains(&None) {
                     return;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(2));
@@ -1571,6 +1718,7 @@ mod tests {
         let mut s = Studio::with_file(None, None);
         s.lettering.new = Some(lettering());
         s.open_font_explorer();
+        only_bundled(&mut s);
         let mut h = Harness::builder()
             .with_size(vec2(1100., 760.))
             .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
@@ -1658,6 +1806,7 @@ mod tests {
         h.get_by_label("Font Explorer…").click();
         h.run_steps(5);
         assert!(h.state().lettering.explorer.is_some());
+        search(&mut h, "Cookie");
         h.get_by_label("Cookie").click();
         h.run_steps(3);
         h.get_by_label("Use Font").click();
@@ -1688,6 +1837,8 @@ mod tests {
         assert!(icon.rect().left() >= font.right() && icon.rect().right() <= plus.left());
         icon.click();
         h.run_steps(5);
+        only_bundled(h.state_mut());
+        h.run_steps(3);
         {
             let e = h.state_mut().lettering.explorer.as_mut().unwrap();
             assert_eq!(e.base.color, before.color);
@@ -1762,7 +1913,9 @@ mod tests {
         assert_eq!(h.state().ed.doc.lettering(0).unwrap(), before);
         assert_eq!(h.state().ed.undo.len(), history);
         h.state_mut().open_font_explorer();
+        only_bundled(h.state_mut());
         h.run_steps(5);
+        search(&mut h, "Cookie");
         h.get_by_label("Cookie").click();
         h.run_steps(4);
         assert!(h.query_by_label(&said).is_none());
@@ -1815,6 +1968,8 @@ mod tests {
         h.run_steps(5);
         h.get_by_label("Font Explorer").click();
         h.run_steps(5);
+        only_bundled(h.state_mut());
+        h.run_steps(3);
         h.get_by_label("Cookie").click();
         h.run_steps(3);
         h.get_by_label("Cancel").click();
@@ -1829,6 +1984,7 @@ mod tests {
         let mut s = Studio::with_file(None, None);
         s.lettering.new = Some(lettering());
         s.open_font_explorer();
+        only_bundled(&mut s);
         let mut h = Harness::builder()
             .with_size(vec2(1360., 860.))
             .build_ui_state(|ui, s: &mut Studio| s.font_explorer_window(ui.ctx()), s);

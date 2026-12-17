@@ -6994,6 +6994,10 @@ msgstr "সমান প্রস্থ"
 msgid "Embroidery"
 msgstr "এমব্রয়ডারি"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "অসামঞ্জস্যপূর্ণ ফন্ট দেখান"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "ফন্ট এক্সপ্লোরার"

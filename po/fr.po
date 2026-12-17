@@ -6994,6 +6994,10 @@ msgstr "Chasse fixe"
 msgid "Embroidery"
 msgstr "Broderie"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Afficher les polices incompatibles"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Explorateur de polices"

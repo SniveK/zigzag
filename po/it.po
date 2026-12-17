@@ -6994,6 +6994,10 @@ msgstr "Monospaziati"
 msgid "Embroidery"
 msgstr "Ricamo"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Mostra font incompatibili"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Esplora caratteri"

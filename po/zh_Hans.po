@@ -6910,6 +6910,10 @@ msgstr "等宽字体"
 msgid "Embroidery"
 msgstr "刺绣字体"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "显示不兼容的字体"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "字体浏览器"

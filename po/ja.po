@@ -6910,6 +6910,10 @@ msgstr "等幅"
 msgid "Embroidery"
 msgstr "刺繍用"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "非対応のフォントも表示"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "フォントブラウザ"

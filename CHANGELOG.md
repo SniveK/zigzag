@@ -4,9 +4,11 @@
 
 ## 0.1.25
 
-- **Font Explorer** compares stitched lettering side by side. BX fonts
-  start at their digitized height. The preview and **Use Font** follow
-  your edits, with a warning when the scale may affect stitch quality.
+- **Font Explorer** compares stitched lettering side by side. It hides
+  fonts that lack characters in the preview text unless you select
+  **Show incompatible fonts**. BX fonts start at their digitized height.
+  The preview and **Use Font** follow your edits, with a warning when
+  the scale may affect stitch quality.
   Text in a font you don't have keeps it until you pick another.
 - **Knife** and **Eraser** split satin columns across both rails and
   keep the rungs with their sections. **Divide** separates the remaining

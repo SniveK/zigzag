@@ -7336,6 +7336,10 @@ msgstr "Моноширинні"
 msgid "Embroidery"
 msgstr "Для вишивки"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Показувати несумісні шрифти"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Огляд шрифтів"

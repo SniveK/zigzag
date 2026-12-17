@@ -6994,6 +6994,10 @@ msgstr "Monoespaciadas"
 msgid "Embroidery"
 msgstr "Bordado"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Mostrar fuentes incompatibles"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Explorador de fuentes"

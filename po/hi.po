@@ -7006,6 +7006,10 @@ msgstr "साथ-साथ"
 msgid "Use Font"
 msgstr "फ़ॉन्ट इस्तेमाल करें"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "{font} फ़ॉन्ट इस कंप्यूटर पर नहीं है: उसकी जगह दूसरा फ़ॉन्ट दिख रहा है।"
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "कुछ अक्षर उपलब्ध नहीं हैं"
@@ -7069,10 +7073,6 @@ msgstr "{font} फ़ॉन्ट डाउनलोड हो रहा है�
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} में {list} नहीं है: उसकी जगह खाली या फ़ॉन्ट का खाली बॉक्स रहता है।"
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "{font} फ़ॉन्ट इस कंप्यूटर पर नहीं है: उसकी जगह दूसरा फ़ॉन्ट दिख रहा है।"
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

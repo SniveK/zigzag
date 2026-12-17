@@ -7090,6 +7090,10 @@ msgstr "Obok siebie"
 msgid "Use Font"
 msgstr "Użyj czcionki"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "Czcionki {font} nie ma na tym komputerze: pokazano zastępczą."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Brakujące znaki"
@@ -7153,10 +7157,6 @@ msgstr "Pobieranie czcionki {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} nie ma znaków {list}: zostają puste lub jako pusty prostokąt czcionki."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "Czcionki {font} nie ma na tym komputerze: pokazano zastępczą."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

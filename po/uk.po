@@ -7348,6 +7348,11 @@ msgstr "Поруч"
 msgid "Use Font"
 msgstr "Вибрати шрифт"
 
+#, python-brace-format
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "Шрифт {font} не встановлено на цьому комп’ютері: відображається шрифт-замінник."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Відсутні символи"
@@ -7413,11 +7418,6 @@ msgstr "Завантаження шрифту {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "Шрифт {font} не містить символів {list}: замість них відображаються порожні місця або квадратики."
-
-#, python-brace-format
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "Шрифт {font} не встановлено на цьому комп’ютері: відображається шрифт-замінник."
 
 #, python-brace-format
 #: src/studio/fonts.rs

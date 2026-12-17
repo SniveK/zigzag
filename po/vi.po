@@ -6922,6 +6922,10 @@ msgstr "Cạnh nhau"
 msgid "Use Font"
 msgstr "Dùng phông chữ"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "Máy tính này không có phông {font}: đang dùng phông thay thế."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Thiếu ký tự"
@@ -6985,10 +6989,6 @@ msgstr "Đang tải phông {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} không có {list}: chỗ đó để trống, hoặc hiện ô trống của phông."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "Máy tính này không có phông {font}: đang dùng phông thay thế."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

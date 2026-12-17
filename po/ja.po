@@ -6922,6 +6922,10 @@ msgstr "左右に並べる"
 msgid "Use Font"
 msgstr "このフォントを使用"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "フォント {font} はこのコンピュータにありません：代替フォントで表示しています。"
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "字形がありません"
@@ -6985,10 +6989,6 @@ msgstr "フォント {font} をダウンロード中…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} には {list} がありません：空白、またはフォントの空の四角で表示されます。"
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "フォント {font} はこのコンピュータにありません：代替フォントで表示しています。"
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

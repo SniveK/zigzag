@@ -7,6 +7,7 @@
 - **Font Explorer** compares stitched lettering side by side. BX fonts
   start at their digitized height. The preview and **Use Font** follow
   your edits, with a warning when the scale may affect stitch quality.
+  Text in a font you don't have keeps it until you pick another.
 - **Knife** and **Eraser** split satin columns across both rails and
   keep the rungs with their sections. **Divide** separates the remaining
   sections of a path in sewing order. Cutting preserves fine running
@@ -30,6 +31,7 @@
 - The Skitch and Send windows' menu has the same ≡ button as the panels.
 - Windows file dialogs open over Studio. Move between open menus by
   moving the pointer over their titles.
+- Quit works while a dialog is open, and asks about unsaved changes.
 - **File › Print** offers **Worksheet…** (⌘P) and **Template…**. Save
   an A4 or Letter PDF with a contour or rectangle, a cross at the
   hoop's center and rulers to check the scale. The black-and-white preview reuses its

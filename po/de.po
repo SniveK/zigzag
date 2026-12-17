@@ -7004,6 +7004,10 @@ msgstr "Nebeneinander"
 msgid "Use Font"
 msgstr "Schrift verwenden"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "Die Schrift {font} ist nicht auf diesem Computer: Eine Ersatzschrift wird gezeigt."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Fehlende Zeichen"
@@ -7067,10 +7071,6 @@ msgstr "Schrift {font} wird geladen…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} hat kein {list}: Es bleibt leer oder erscheint als leeres Kästchen der Schrift."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "Die Schrift {font} ist nicht auf diesem Computer: Eine Ersatzschrift wird gezeigt."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

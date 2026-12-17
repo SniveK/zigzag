@@ -605,6 +605,37 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
     }
 
+    /// The window is beside the design, not in its way: keys work, the
+    /// sheet follows what they do, and Escape closes the window first.
+    #[test]
+    fn shortcuts_work_with_print_template_open() {
+        let mut h = studio_with(SQUARE);
+        h.state_mut().set_selection(&[0]);
+        h.key_press(egui::Key::H);
+        h.run_steps(3);
+        assert_eq!(h.state().ws.tool, crate::app::Tool::Hand);
+        h.key_press(egui::Key::V);
+        h.run_steps(2);
+        let before = h.state().ed.doc.xml.clone();
+        h.key_press(egui::Key::Delete);
+        h.run_steps(3);
+        assert!(h.state().ed.doc.shapes.is_empty());
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+        h.run_steps(3);
+        assert_eq!(h.state().ed.doc.xml, before);
+        h.state_mut().structural(|d| d.delete(0)).unwrap();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
+        h.run_steps(3);
+        assert_eq!(h.state().tabs.quit, crate::tabs::Quit::Asking);
+        h.state_mut().tabs.quit = crate::tabs::Quit::No;
+        h.run_steps(3);
+        assert!(h.state().template.is_some());
+        h.state_mut().set_selection(&[]);
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        assert!(h.state().template.is_none());
+    }
+
     #[test]
     fn print_template_says_when_it_does_not_fit() {
         let h = studio_with(BIG);

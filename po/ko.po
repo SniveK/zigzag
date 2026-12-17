@@ -6922,6 +6922,10 @@ msgstr "나란히"
 msgid "Use Font"
 msgstr "글꼴 사용"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "이 컴퓨터에 {font} 서체가 없어 대체 서체로 표시합니다."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "누락된 글자"
@@ -6985,10 +6989,6 @@ msgstr "서체 다운로드 중: {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font}에 {list} 없음: 빈칸 또는 서체의 빈 상자로 남습니다."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "이 컴퓨터에 {font} 서체가 없어 대체 서체로 표시합니다."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

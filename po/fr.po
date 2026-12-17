@@ -7006,6 +7006,10 @@ msgstr "Côte à côte"
 msgid "Use Font"
 msgstr "Utiliser la police"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "La police {font} n’est pas sur cet ordinateur : une police de remplacement est affichée."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Glyphes manquants"
@@ -7069,10 +7073,6 @@ msgstr "Téléchargement de la police {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} n’a pas de {list} : laissé vide, ou affiché avec la case vide de la police."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "La police {font} n’est pas sur cet ordinateur : une police de remplacement est affichée."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

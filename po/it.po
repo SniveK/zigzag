@@ -7006,6 +7006,10 @@ msgstr "Affiancati"
 msgid "Use Font"
 msgstr "Usa carattere"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "Il font {font} non è su questo computer: viene mostrato un sostituto."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Glifi mancanti"
@@ -7069,10 +7073,6 @@ msgstr "Download del font {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} non ha {list}: resta vuoto, o appare come il riquadro vuoto del font."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "Il font {font} non è su questo computer: viene mostrato un sostituto."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

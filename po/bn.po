@@ -7006,6 +7006,10 @@ msgstr "পাশাপাশি"
 msgid "Use Font"
 msgstr "ফন্ট ব্যবহার করুন"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "{font} ফন্ট এই কম্পিউটারে নেই: বদলি ফন্ট দেখানো হচ্ছে।"
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "কিছু অক্ষর নেই"
@@ -7069,10 +7073,6 @@ msgstr "{font} ফন্ট ডাউনলোড হচ্ছে…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font}-এ {list} নেই: জায়গাটি খালি বা ফন্টের ফাঁকা বক্স থাকবে।"
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "{font} ফন্ট এই কম্পিউটারে নেই: বদলি ফন্ট দেখানো হচ্ছে।"
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

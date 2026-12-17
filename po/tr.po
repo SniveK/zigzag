@@ -7006,6 +7006,10 @@ msgstr "Yan Yana"
 msgid "Use Font"
 msgstr "Yazı tipini kullan"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "{font} yazı tipi bu bilgisayarda yok: yerine başkası gösteriliyor."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Eksik karakterler"
@@ -7069,10 +7073,6 @@ msgstr "{font} yazı tipi indiriliyor…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} yazı tipinde şunlar yok: {list}. Boş ya da yazı tipinin boş kutusu olarak bırakıldı."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "{font} yazı tipi bu bilgisayarda yok: yerine başkası gösteriliyor."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

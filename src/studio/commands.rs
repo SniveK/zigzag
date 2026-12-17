@@ -1657,6 +1657,24 @@ impl Studio {
         self.after_ws();
     }
 
+    /// Quit's key alone, for while a window that takes every other one is
+    /// up. (With the Mac's menu bar it comes from there.)
+    pub(crate) fn quit_shortcut(&mut self, ctx: &egui::Context) {
+        if self.native_menu_active() || !ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))) {
+            return;
+        }
+        let quit = crate::shortcuts::bindings()
+            .into_iter()
+            .find(|b| b.target.action() == Some(Action::Quit))
+            .and_then(|b| Some((b, b.effective(&self.prefs.shortcuts)?)));
+        if let Some((b, sc)) = quit
+            && sc.cmd
+            && ctx.input(|i| i.events.iter().any(|e| b.matches(e, sc)))
+        {
+            self.run_action(Action::Quit);
+        }
+    }
+
     /// Keyboard shortcuts for every action. With the macOS menu bar active,
     /// ⌘-shortcuts arrive as menu events instead and are skipped here.
     pub fn action_shortcuts(&mut self, ctx: &egui::Context) {

@@ -41,6 +41,8 @@ struct Row {
     style: usize,
     height: f64,
     category: Option<Category>,
+    /// The text's font, that isn't on this computer: drawn in a stand-in.
+    missing: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -287,10 +289,33 @@ impl Studio {
                 style,
                 height,
                 category,
+                missing: false,
             });
         }
         if rows.is_empty() {
             return;
+        }
+        // The text's font isn't here: it's listed all the same (first, as
+        // the text's font is), so it's kept unless another is picked.
+        if !rows.iter().any(|r| r.font.name == base.font) {
+            let mut styles = [false; 4];
+            styles[wanted] = true;
+            rows.push(Row {
+                font: fonts.iter().find(|f| f.name == base.font).cloned().unwrap_or_else(|| FontItem {
+                    name: base.font.clone(),
+                    have: Have::Download,
+                    embroidery: false,
+                    bx: false,
+                    new: false,
+                }),
+                search: base.font.to_lowercase(),
+                styles,
+                style: wanted,
+                height: base.size_mm,
+                category: catalogue.get(base.font.as_str()).copied(),
+                // (Named in other letters, big or small, it may be here.)
+                missing: svg::font_like(&base.font).is_none(),
+            });
         }
         // The current family and ZigZag's own fonts, followed by the rest
         // in name order. Keep positions stable when selecting another row.
@@ -782,11 +807,11 @@ impl Explorer {
             .iter()
             .find(|(k, _)| *k == key)
             .and_then(|(_, d)| d.as_ref());
-        let warning = row
-            .font
-            .bx
-            .then(|| crate::lettering::bx_size_warning(&self.spec(i)))
-            .flatten();
+        let warning = if row.missing {
+            Some(tr!("The font {font} isn't on this computer: a stand-in is shown.", font = name))
+        } else {
+            row.font.bx.then(|| crate::lettering::bx_size_warning(&self.spec(i))).flatten()
+        };
         let zoom = &mut self.zoom[slot];
         let frame = rect
             .shrink2(vec2(14., 0.))
@@ -1460,6 +1485,64 @@ mod tests {
             assert_eq!(row("Oswald").style, 1, "a bold text stays bold in Oswald");
             assert_eq!(row("Graduate").style, 0, "Graduate has no bold");
         }
+    }
+
+    /// Text in a font that isn't here keeps it, and the explorer says so,
+    /// until another font is picked.
+    #[test]
+    fn font_explorer_keeps_a_font_that_isnt_here() {
+        let missing = "ZigZag No Such Font";
+        let mut s = Studio::with_file(None, None);
+        s.add_lettering(&TextSpec { font: missing.into(), bold: true, ..lettering() }, (0., 0.)).unwrap();
+        s.set_selection(&[0]);
+        s.open_font_explorer();
+        let before = s.ed.doc.lettering(0).unwrap();
+        let history = s.ed.undo.len();
+        let mut h = Harness::builder()
+            .with_size(vec2(1400., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(5);
+        // (The app's own notice of it, and the status line's.)
+        h.get_by_label("OK").click();
+        h.state_mut().ws.status.clear();
+        h.run_steps(3);
+        let said = format!("The font {missing} isn't on this computer: a stand-in is shown.");
+        h.get_by_label(&said);
+        h.get_by_label("Use Font").click();
+        h.run_steps(4);
+        assert!(h.state().lettering.explorer.is_none());
+        assert_eq!(h.state().ed.doc.lettering(0).unwrap(), before);
+        assert_eq!(h.state().ed.undo.len(), history);
+        h.state_mut().open_font_explorer();
+        h.run_steps(5);
+        h.get_by_label("Cookie").click();
+        h.run_steps(4);
+        assert!(h.query_by_label(&said).is_none());
+        h.get_by_label("Use Font").click();
+        h.run_steps(4);
+        assert_eq!(h.state().ed.doc.lettering(0).unwrap().font, "Cookie");
+    }
+
+    /// Quit works from the explorer, and asks about unsaved changes over it.
+    #[test]
+    fn quit_works_with_the_font_explorer_open() {
+        let mut s = Studio::with_file(None, None);
+        s.add_lettering(&lettering(), (0., 0.)).unwrap();
+        s.set_selection(&[0]);
+        s.open_font_explorer();
+        let mut h = Harness::builder()
+            .with_size(vec2(1400., 860.))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(5);
+        let quit = |h: &mut Harness<'_, Studio>| {
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
+            h.run_steps(4);
+        };
+        quit(&mut h);
+        assert_eq!(h.state().tabs.quit, crate::tabs::Quit::Asking);
+        h.get_by_label("Don't Save").click();
+        h.run_steps(3);
+        assert_eq!(h.state().tabs.quit, crate::tabs::Quit::Go);
     }
 
     #[test]

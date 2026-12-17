@@ -6922,6 +6922,10 @@ msgstr "并排"
 msgid "Use Font"
 msgstr "使用字体"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "这台电脑上没有字体 {font}：显示的是替代字体。"
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "缺少字形"
@@ -6985,10 +6989,6 @@ msgstr "正在下载字体 {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} 没有 {list}：留空，或显示为该字体的空框。"
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "这台电脑上没有字体 {font}：显示的是替代字体。"
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

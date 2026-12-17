@@ -7006,6 +7006,10 @@ msgstr "Lado a lado"
 msgid "Use Font"
 msgstr "Usar fonte"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "A fonte {font} não está neste computador: uma substituta é mostrada."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Glifos ausentes"
@@ -7069,10 +7073,6 @@ msgstr "Baixando a fonte {font}…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} não tem {list}: fica em branco, ou como a caixa vazia da fonte."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "A fonte {font} não está neste computador: uma substituta é mostrada."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

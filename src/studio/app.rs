@@ -1992,11 +1992,13 @@ impl eframe::App for Studio {
                 if self.teach.busy() && crate::teach::of_files(a) {
                     self.teach_interrupt();
                 }
-                if !self.previewing()
-                    && self.names_window.is_none()
-                    && self.lettering.explorer.is_none()
-                    && self.template.is_none()
-                    && !self.teach.busy()
+                // (Quit goes through whatever is open: it asks about unsaved
+                // changes itself, as closing the window does.)
+                if a == crate::commands::Action::Quit
+                    || !self.previewing()
+                        && self.names_window.is_none()
+                        && self.lettering.explorer.is_none()
+                        && !self.teach.busy()
                 {
                     self.run_action(a);
                 }
@@ -2869,13 +2871,13 @@ impl Studio {
 
     /// A modal window that takes no other commands while it's up: a
     /// dialog with a live preview, or Export Names. (Like the native menu,
-    /// which is shut behind them too.)
+    /// which is shut behind them too. Print Template isn't one: it's a
+    /// window beside the design, and follows what's done to it.)
     fn modal_open(&self) -> bool {
         self.pattern_editor.is_some()
             || self.previewing()
             || self.names_window.is_some()
             || self.lettering.explorer.is_some()
-            || self.template.is_some()
             || self.guide_window_open()
     }
 
@@ -2911,8 +2913,9 @@ impl Studio {
             self.dock_ui.flyout = None;
             return;
         }
-        // A modal dialog takes no other commands.
+        // A modal dialog takes no other commands, but for Quit.
         if self.modal_open() || self.library.open {
+            self.quit_shortcut(ctx);
             return;
         }
         // Typing with the Type tool: every key is text (Escape ends it in

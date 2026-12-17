@@ -7006,6 +7006,10 @@ msgstr "Naast elkaar"
 msgid "Use Font"
 msgstr "Lettertype gebruiken"
 
+#: src/studio/font_explorer.rs src/studio/fonts.rs
+msgid "The font {font} isn't on this computer: a stand-in is shown."
+msgstr "Het lettertype {font} staat niet op deze computer: er wordt een vervanger getoond."
+
 #: src/studio/font_explorer.rs
 msgid "Missing glyphs"
 msgstr "Ontbrekende tekens"
@@ -7069,10 +7073,6 @@ msgstr "Lettertype {font} wordt gedownload…"
 #: src/studio/fonts.rs
 msgid "{font} has no {list}: it's left blank, or as the font's empty box."
 msgstr "{font} heeft geen {list}: dat blijft leeg, of wordt het lege vakje van het lettertype."
-
-#: src/studio/fonts.rs
-msgid "The font {font} isn't on this computer: a stand-in is shown."
-msgstr "Het lettertype {font} staat niet op deze computer: er wordt een vervanger getoond."
 
 #: src/studio/fonts.rs
 msgid "{font} isn't on this computer"

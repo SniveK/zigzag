@@ -7078,6 +7078,10 @@ msgstr "Stała szerokość"
 msgid "Embroidery"
 msgstr "Hafciarskie"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Pokaż niezgodne czcionki"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Przeglądarka czcionek"

@@ -6992,6 +6992,10 @@ msgstr "Nichtproportional"
 msgid "Embroidery"
 msgstr "Stickschriften"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Inkompatible Schriften anzeigen"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Schriftenbrowser"

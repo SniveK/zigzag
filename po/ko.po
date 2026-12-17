@@ -6910,6 +6910,10 @@ msgstr "고정폭"
 msgid "Embroidery"
 msgstr "자수용"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "호환되지 않는 글꼴 표시"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "글꼴 탐색기"

@@ -6991,6 +6991,10 @@ msgstr ""
 msgid "Embroidery"
 msgstr ""
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr ""
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr ""

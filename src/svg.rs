@@ -789,10 +789,37 @@ fn tree_of(doc: &roxmltree::Document, opt: &usvg::Options) -> Result<usvg::Tree>
     Ok(tree)
 }
 
-/// The stroke [`with_flat_text_stroked`] gives a text (no one's own), and
-/// how usvg writes it: what saves a tree as SVG leaves it out.
-const HAIRLINE: &str = "stroke:#000;stroke-width:0.0123";
-pub(crate) const HAIRLINE_WRITTEN: &str = r##" stroke="#000000" stroke-width="0.0123""##;
+/// Only the bounding box needs a stroke. Keep it transparent so even a
+/// real black stroke of the same width on another letter is distinct.
+const HAIRLINE: &str = "stroke:#000;stroke-width:0.0123;stroke-opacity:0";
+
+/// Resolve CSS, uses, units and transforms for placement. usvg writes the
+/// temporary stroke on text spans. A path of the same width is artwork.
+pub(crate) fn normalized_for_placement(tree: &usvg::Tree) -> Result<String> {
+    let xml = tree.to_string(&usvg::WriteOptions {
+        preserve_text: true,
+        ..Default::default()
+    });
+    if !xml.contains(r#"stroke-opacity="0""#) || !xml.contains("<tspan") {
+        return Ok(xml);
+    }
+    let doc = parse_xml(&xml)?;
+    let mut edits = Vec::new();
+    for span in doc.descendants().filter(|n| n.has_tag_name("tspan")) {
+        if span.attribute("stroke") == Some("#000000")
+            && span.attribute("stroke-width") == Some("0.0123")
+            && span.attribute("stroke-opacity") == Some("0")
+        {
+            for a in span.attributes() {
+                if matches!(a.name(), "stroke" | "stroke-width" | "stroke-opacity") {
+                    // Include the space usvg writes before the attribute.
+                    edits.push((a.range().start - 1..a.range().end, String::new()));
+                }
+            }
+        }
+    }
+    Ok(crate::document::apply_edits(&xml, edits))
+}
 
 /// The SVG with a hairline stroke on each text that's missing from `tree`
 /// because it's one straight line. None where there's no such text.

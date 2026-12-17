@@ -6994,6 +6994,10 @@ msgstr "समान चौड़ाई"
 msgid "Embroidery"
 msgstr "कढ़ाई"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "असंगत फ़ॉन्ट दिखाएँ"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "फ़ॉन्ट एक्सप्लोरर"

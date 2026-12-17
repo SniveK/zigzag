@@ -6910,6 +6910,10 @@ msgstr "Đơn cách"
 msgid "Embroidery"
 msgstr "Thêu"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Hiện phông chữ không tương thích"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Duyệt phông chữ"

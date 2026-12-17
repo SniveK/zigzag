@@ -6994,6 +6994,10 @@ msgstr "Vaste breedte"
 msgid "Embroidery"
 msgstr "Borduurletters"
 
+#: src/studio/font_explorer.rs
+msgid "Show incompatible fonts"
+msgstr "Incompatibele lettertypen tonen"
+
 #: src/studio/font_explorer.rs src/studio/lettering.rs
 msgid "Font Explorer"
 msgstr "Lettertypeverkenner"

@@ -166,6 +166,9 @@ pub(crate) struct Explorer {
     revision: u64,
     search: String,
     category: Category,
+    show_incompatible: bool,
+    supported: Vec<bool>,
+    checking: Option<mpsc::Receiver<bool>>,
     classifying: Option<mpsc::Receiver<(usize, Option<Category>)>>,
     classified: bool,
     previews: Option<Previews>,
@@ -350,6 +353,9 @@ impl Studio {
             revision: 0,
             search: String::new(),
             category: Category::All,
+            show_incompatible: false,
+            supported: Vec::new(),
+            checking: None,
             classifying: None,
             classified: false,
             previews: None,
@@ -408,6 +414,30 @@ impl Studio {
     }
 }
 
+/// Read font files off the UI thread. Publish results in list order.
+fn scan_fonts<T: Send + 'static>(
+    ctx: &egui::Context,
+    results: impl Iterator<Item = T> + Send + 'static,
+) -> mpsc::Receiver<T> {
+    let (tx, rx) = mpsc::channel();
+    let ctx = ctx.clone();
+    let _ = std::thread::Builder::new()
+        .name("font-scan".into())
+        .spawn(move || {
+            for (i, result) in results.enumerate() {
+                if tx.send(result).is_err() {
+                    return;
+                }
+                if i % 32 == 0 {
+                    ctx.request_repaint();
+                }
+            }
+            drop(tx);
+            ctx.request_repaint();
+        });
+    rx
+}
+
 impl Explorer {
     fn spec(&self, i: usize) -> TextSpec {
         let row = &self.rows[i];
@@ -444,6 +474,44 @@ impl Explorer {
         }
     }
 
+    /// Check the first screen immediately. Reading a whole font library can
+    /// take much longer, so append matches in order on a worker. Editing the
+    /// word drops the receiver, stopping the old scan at its next send.
+    fn check_fonts(&mut self, ctx: &egui::Context) {
+        if self.supported.is_empty() {
+            let text = self.base.case.apply(&self.word);
+            let mut names = self.rows.iter().map(|r| &r.font.name);
+            // At most six visible list rows and two comparison panes.
+            self.supported.extend(
+                names
+                    .by_ref()
+                    .take(8)
+                    .map(|name| svg::font_lacks(name, &text).is_empty()),
+            );
+            let rest: Vec<_> = names.cloned().collect();
+            if !rest.is_empty() {
+                let results = rest
+                    .into_iter()
+                    .map(move |name| svg::font_lacks(&name, &text).is_empty());
+                self.checking = Some(scan_fonts(ctx, results));
+            }
+        }
+        if let Some(rx) = &self.checking {
+            loop {
+                match rx.try_recv() {
+                    Ok(supported) => self.supported.push(supported),
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        self.checking = None;
+                        // If the worker couldn't run, leave unchecked fonts available.
+                        self.supported.resize(self.rows.len(), true);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     fn classify(&mut self, ctx: &egui::Context) {
         if !self.classified
             && self.classifying.is_none()
@@ -456,23 +524,8 @@ impl Explorer {
                 .filter(|(_, r)| r.category.is_none())
                 .map(|(i, r)| (i, r.font.name.clone()))
                 .collect();
-            let (tx, rx) = mpsc::channel();
-            self.classifying = Some(rx);
-            let ctx = ctx.clone();
-            let _ = std::thread::Builder::new()
-                .name("font-categories".into())
-                .spawn(move || {
-                    for (i, name) in unknown {
-                        if tx.send((i, Category::local(&name))).is_err() {
-                            return;
-                        }
-                        if i % 32 == 0 {
-                            ctx.request_repaint();
-                        }
-                    }
-                    drop(tx);
-                    ctx.request_repaint();
-                });
+            let results = unknown.into_iter().map(|(i, name)| (i, Category::local(&name)));
+            self.classifying = Some(scan_fonts(ctx, results));
         }
         if let Some(rx) = &self.classifying {
             loop {
@@ -588,8 +641,11 @@ impl Explorer {
                 },
             );
         });
-        ui.add_space(8.);
-        (edited, reset || self.category != old_category)
+        reset |= ui
+            .checkbox(&mut self.show_incompatible, tr("Show incompatible fonts"))
+            .changed();
+        ui.add_space(4.);
+        (edited, reset || edited || self.category != old_category)
     }
     pub(crate) fn capture(&mut self, view: &str) {
         if view == "font-compare" {
@@ -642,6 +698,7 @@ impl Explorer {
 
     fn filtered(&self) -> Vec<usize> {
         let search = self.search.trim().to_lowercase();
+        let all = self.show_incompatible || self.word.trim().is_empty();
         self.rows
             .iter()
             .enumerate()
@@ -652,6 +709,7 @@ impl Explorer {
                     c => r.category == Some(c),
                 };
                 (category
+                    && (all || self.supported.get(i) == Some(&true))
                     && r.search.contains(&search)
                     && i != self.chosen
                     && self.other != Some(i))
@@ -691,29 +749,31 @@ impl Explorer {
         let (edited, reset) = self.filters(ui, first);
         if edited {
             self.revision += 1;
+            self.checking = None;
+            self.supported.clear();
             self.changed_at = now;
             previews.pictures.clear();
             self.zoom = Default::default();
         }
-        self.classify(&ctx);
-        let mut listed = self.filtered();
-        if compare != self.other.is_some() {
-            let next = listed
-                .first()
-                .copied()
-                .unwrap_or(usize::from(self.chosen == 0));
-            self.compare(compare.then_some(next));
-            listed = self.filtered();
-        }
-        let panes = self.panes();
-        let shown: Vec<_> = panes.iter().flatten().map(|&i| self.key(i)).collect();
-        previews.poll(&ctx, self.revision, &shown);
         let empty = self.word.trim().is_empty();
         let ready = now - self.changed_at >= 0.12;
         if !ready {
             ctx.request_repaint_after(std::time::Duration::from_millis(120));
         }
-        let area_h = (available.y - 218.).clamp(210., 570.);
+        if ready && !empty && !self.show_incompatible {
+            self.check_fonts(&ctx);
+        }
+        self.classify(&ctx);
+        let mut listed = self.filtered();
+        if compare != self.other.is_some() {
+            self.compare(listed.first().copied().filter(|_| compare));
+            compare = self.other.is_some();
+            listed = self.filtered();
+        }
+        let panes = self.panes();
+        let shown: Vec<_> = panes.iter().flatten().map(|&i| self.key(i)).collect();
+        previews.poll(&ctx, self.revision, &shown);
+        let area_h = (available.y - 242.).clamp(210., 570.);
         let selected_h = (area_h * 0.38).clamp(126., 210.);
         ui.horizontal(|ui| {
             let gap = ui.spacing().item_spacing.x;
@@ -732,7 +792,7 @@ impl Explorer {
         ui.add_space(2.);
         let list_h = area_h - selected_h - 8.;
         self.list(ui, &mut previews, &listed, list_h, reset);
-        let run = !empty && now - self.changed_at >= 0.12;
+        let run = !empty && ready;
         let shown: Vec<_> = self
             .panes()
             .into_iter()
@@ -991,6 +1051,16 @@ impl Explorer {
             let row_h = 70.;
             list.show_rows(ui, row_h, listed.len().max(1), |ui, range| {
                 if listed.is_empty() {
+                    if !self.show_incompatible
+                        && !self.word.trim().is_empty()
+                        && self.supported.len() < self.rows.len()
+                    {
+                        egui::Spinner::new().color(ink).paint_at(
+                            ui,
+                            Rect::from_center_size(area.center(), Vec2::splat(18.)),
+                        );
+                        return;
+                    }
                     let message = if self.classifying.is_some() {
                         tr("Reading font categories…")
                     } else {
@@ -1316,6 +1386,65 @@ mod tests {
             h.state().lettering.new.as_ref().unwrap().font,
             "Dancing Script"
         );
+    }
+
+    #[test]
+    fn font_explorer_filters_by_preview_text_and_can_show_incompatible_fonts() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let e = s.lettering.explorer.as_mut().unwrap();
+        // Keep the target past the first screen so this exercises the
+        // background scan, without depending on the system's fonts.
+        let i = e.rows.iter().position(|r| r.font.name == "Hershey Sans").unwrap();
+        let target = e.rows.remove(i);
+        e.rows.truncate(8);
+        e.rows.push(target);
+        e.search = "hershey sans".into();
+        let mut h = Harness::builder()
+            .with_size(vec2(1100., 760.))
+            .build_ui_state(|ui, s: &mut Studio| s.font_explorer_window(ui.ctx()), s);
+        let wait_for_scan = |h: &mut Harness<'_, Studio>| {
+            for _ in 0..150 {
+                h.run_steps(2);
+                let e = h.state().lettering.explorer.as_ref().unwrap();
+                if e.supported.len() == e.rows.len() {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            panic!("font scan did not finish");
+        };
+        wait_for_scan(&mut h);
+        h.get_by_label("Hershey Sans");
+        // The font can draw Hello but lacks a curly apostrophe.
+        h.get_by_label("Preview text").type_text("’");
+        h.run_steps(2);
+        wait_for_scan(&mut h);
+        assert!(h.query_by_label("Hershey Sans").is_none());
+        h.get_by_label("Side by Side").click();
+        h.run_steps(3);
+        let e = h.state().lettering.explorer.as_ref().unwrap();
+        assert!(e.other.is_none());
+        assert_eq!(e.rows[e.chosen].font.name, "Bebas Neue");
+        h.get_by_label("Show incompatible fonts").click();
+        h.run_steps(3);
+        h.get_by_label("Hershey Sans");
+        assert!(h.query_by_label("Cookie").is_none());
+        h.get_by_label("Show incompatible fonts").click();
+        h.run_steps(3);
+        assert!(h.query_by_label("Hershey Sans").is_none());
+        h.get_by_label("Preview text").click();
+        h.run_steps(2);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.key_press(egui::Key::Backspace);
+        h.run_steps(3);
+        assert!(h.state().lettering.explorer.as_ref().unwrap().word.is_empty());
+        h.get_by_label("Hershey Sans");
+        h.get_by_label("Preview text").type_text("Hello");
+        wait_for_scan(&mut h);
+        h.get_by_label("Hershey Sans");
+        assert_eq!(h.state().lettering.new.as_ref(), Some(&lettering()));
     }
 
     #[test]

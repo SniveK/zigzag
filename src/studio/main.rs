@@ -46,7 +46,6 @@ mod file_dialog;
 mod film;
 mod flyout;
 mod font_explorer;
-mod font_preview;
 mod fonts;
 // (Read by the agent's guide to the window, its tests and, through
 // docs/glossary.json, the website.)

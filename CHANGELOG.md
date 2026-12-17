@@ -39,9 +39,6 @@
   hoop's center and rulers to check the scale. The black-and-white preview reuses its
   silhouette on repaint. PDF titles use local font outlines for scripts
   outside Latin-1. Agents can export the same template.
-- The font menu shows each font's name set in that font, so you can
-  see what a font looks like before picking it. A symbol font, whose
-  name it can't spell, shows a few of its glyphs beside the name.
 
 ## 0.1.24 — 2026-12-15
 

@@ -224,9 +224,34 @@ pub fn fontdb() -> std::sync::Arc<usvg::fontdb::Database> {
         for f in bundled.into_iter().chain(std::mem::take(&mut *waiting_fonts())) {
             let _ = db.load_font_file(f);
         }
+        set_stand_ins(&mut db);
         std::sync::Arc::new(db)
     })
     .clone()
+}
+
+/// Have `serif` and `sans-serif` name fonts that are here. Text in a font
+/// that isn't is drawn in the serif one, and not at all without it: a Linux
+/// computer can have neither Times New Roman nor the one its settings name.
+fn set_stand_ins(db: &mut usvg::fontdb::Database) {
+    use usvg::fontdb::{Database, Family, Query};
+    const SERIF: [&str; 6] =
+        ["Times New Roman", "Liberation Serif", "Noto Serif", "DejaVu Serif", "FreeSerif", "Nimbus Roman"];
+    const SANS: [&str; 6] = ["Arial", "Liberation Sans", "Noto Sans", "DejaVu Sans", "FreeSans", "Nimbus Sans"];
+    // (Comes with ZigZag.)
+    const OURS: [&str; 1] = ["Oswald"];
+    let here = |db: &Database, f: Family| db.query(&Query { families: &[f], ..Default::default() }).is_some();
+    let first = |db: &Database, names: &[&'static str]| names.iter().copied().find(|n| here(db, Family::Name(n)));
+    if !here(db, Family::Serif)
+        && let Some(f) = first(db, &[&SERIF[..], &SANS, &OURS].concat())
+    {
+        db.set_serif_family(f);
+    }
+    if !here(db, Family::SansSerif)
+        && let Some(f) = first(db, &[&SANS[..], &SERIF, &OURS].concat())
+    {
+        db.set_sans_serif_family(f);
+    }
 }
 
 /// The fonts that come with ZigZag: a `fonts` folder (with its list,
@@ -1616,6 +1641,31 @@ pub fn display_names(shapes: &[Shape]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With no system fonts at all, the ones that come with ZigZag stand in
+    /// for a font that isn't here.
+    #[test]
+    fn a_font_that_isnt_here_always_has_a_stand_in() {
+        use usvg::fontdb::{Database, Family, Query};
+        let mut db = Database::new();
+        for f in font_files(&bundled_font_dir().unwrap()) {
+            db.load_font_file(f).unwrap();
+        }
+        let found = |db: &Database, f: Family| {
+            let id = db.query(&Query { families: &[f], ..Default::default() })?;
+            Some(db.face(id)?.families[0].0.clone())
+        };
+        db.set_serif_family("No Such Serif");
+        db.set_sans_serif_family("No Such Sans");
+        assert!(found(&db, Family::Serif).is_none() && found(&db, Family::SansSerif).is_none());
+        set_stand_ins(&mut db);
+        assert_eq!(found(&db, Family::Serif).as_deref(), Some("Oswald"));
+        assert_eq!(found(&db, Family::SansSerif).as_deref(), Some("Oswald"));
+        // One that's here already stays.
+        db.set_serif_family("Graduate");
+        set_stand_ins(&mut db);
+        assert_eq!(found(&db, Family::Serif).as_deref(), Some("Graduate"));
+    }
 
     #[test]
     fn names_keep_numbers_and_drop_settings() {

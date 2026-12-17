@@ -997,7 +997,7 @@ msgstr "Test terminé"
 
 #: src/machine/protocol.rs src/studio/dock.rs src/studio/rehearse.rs
 msgid "Sewing"
-msgstr "Broderie en cours"
+msgstr "Broderie"
 
 #: src/machine/protocol.rs src/studio/rehearse.rs src/studio/sew.rs
 msgid "Finished"

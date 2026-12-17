@@ -5,7 +5,12 @@ pub(super) use crate::preview_zoom::PreviewZoom;
 use crate::preview_zoom::{square, tool, INSET};
 
 const SLIDER_WIDTH: f32 = 100.;
-const OPTION_INSET: i8 = 9;
+
+/// How far in what isn't in the form's columns starts: where "Ignore
+/// specks" does. (The English, in every language: they all start alike.)
+fn option_inset(ui: &egui::Ui) -> f32 {
+    theme::label_start(ui, "Ignore specks").round()
+}
 
 /// Every trace mode uses the current display unit for both dimensions.
 /// Keep the physical width in mm and derive the height from the current crop.
@@ -88,8 +93,9 @@ impl TraceUi {
         }
         // Align the checkboxes with the start of “Ignore specks”.
         ui.add_space(space::S);
+        let left = option_inset(ui) as i8;
         let expanded = egui::Frame::new()
-            .inner_margin(egui::Margin { left: OPTION_INSET, ..Default::default() })
+            .inner_margin(egui::Margin { left, ..Default::default() })
             .show(ui, |ui| {
                 if self.mode == Mode::Shapes {
                     let o = &mut self.opts;
@@ -310,7 +316,7 @@ impl TraceUi {
         let before = self.edits;
         let open = self.adjustments_open;
         ui.horizontal(|ui| {
-            ui.add_space(f32::from(OPTION_INSET));
+            ui.add_space(option_inset(ui));
             ui.spacing_mut().item_spacing.x = space::XS;
             let label = tr("Adjust image");
             if ui.add(egui::Label::new(label).sense(egui::Sense::click())).clicked() {

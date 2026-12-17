@@ -32,6 +32,8 @@
 - Windows file dialogs open over Studio. Move between open menus by
   moving the pointer over their titles.
 - Quit works while a dialog is open, and asks about unsaved changes.
+- On Linux, text in a font you don't have is always drawn in a stand-in. It
+  could be missing altogether.
 - **File › Print** offers **Worksheet…** (⌘P) and **Template…**. Save
   an A4 or Letter PDF with a contour or rectangle, a cross at the
   hoop's center and rulers to check the scale. The black-and-white preview reuses its

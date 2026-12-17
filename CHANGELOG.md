@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.1.25
+## 0.1.25 — 2026-12-16
 
 - **Font Explorer** compares stitched lettering side by side. BX fonts
   start at their digitized height. The preview and **Use Font** follow

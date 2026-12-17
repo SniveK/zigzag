@@ -1173,6 +1173,8 @@ mod tests {
             h.query_by_label("Keep a log of what agents do").is_some()
                 && h.query_by_label("Show Log").is_some()
         );
+        h.get_by_label("Let agents connect").scroll_to_me();
+        h.run_steps(20);
         h.get_by_label("Let agents connect").click();
         h.run_steps(3);
         assert_eq!(h.state().prefs.agent_port(), None);

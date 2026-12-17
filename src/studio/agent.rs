@@ -2148,7 +2148,9 @@ impl AgentState {
         if let Some(f) = &self.found[kind.index()] {
             return Some(f.is_some());
         }
-        if self.lookup.is_none() {
+        // (Not in tests, which say what's here: whether this computer has
+        // them would change the panel, and partway through.)
+        if self.lookup.is_none() && !cfg!(test) {
             let (tx, rx) = mpsc::channel();
             let known = self.path.clone();
             let ctx = ctx.clone();
@@ -7017,6 +7019,7 @@ mod tests {
             ..Default::default()
         };
         a.prompt = "go".into();
+        a.found[AgentKind::Claude.index()] = Some(Some(fake.clone()));
         a.send(
             Some("127.0.0.1:1".parse().unwrap()),
             &egui::Context::default(),
@@ -7426,6 +7429,7 @@ mod tests {
         let ctx = egui::Context::default();
         a.prompt = "hello".into();
         unsafe { std::env::set_var("ZIGZAG_CLAUDE", &fake) };
+        a.found[AgentKind::Claude.index()] = Some(Some(fake.clone()));
         a.send(Some("127.0.0.1:1".parse().unwrap()), &ctx);
         let _ = &mut cmd;
         for _ in 0..100 {

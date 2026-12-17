@@ -173,6 +173,26 @@ pub(crate) struct Explorer {
     classified: bool,
     previews: Option<Previews>,
     changed_at: f64,
+    /// How much of the room the preview takes (`Prefs::font_preview_share`),
+    /// and how tall it was when the bar below it was taken hold of.
+    share: Option<f32>,
+    split_from: f32,
+}
+
+/// The preview and the list share this much less than the room they're in:
+/// what's between them, which is dragged to make one taller.
+const SPLIT: f32 = 8.;
+/// The least either is made: the preview's controls and a line of
+/// stitches, and two fonts of the list.
+const PREVIEW_MIN: f32 = 126.;
+const LIST_MIN: f32 = 140.;
+
+/// How tall the preview is in `area`, for the share of it asked for.
+fn preview_height(area: f32, share: Option<f32>) -> f32 {
+    match share {
+        Some(share) => (area * share).clamp(PREVIEW_MIN, (area - SPLIT - LIST_MIN).max(PREVIEW_MIN)),
+        None => (area * 0.38).clamp(PREVIEW_MIN, 210.),
+    }
 }
 
 impl Studio {
@@ -360,6 +380,8 @@ impl Studio {
             classified: false,
             previews: None,
             changed_at: f64::NEG_INFINITY,
+            share: self.prefs.font_preview_share,
+            split_from: 0.,
         });
     }
 
@@ -382,6 +404,11 @@ impl Studio {
             16,
             |ui| e.ui(ui, self),
         );
+        // (Kept once it's let go, not at every step of the drag.)
+        if e.share != self.prefs.font_preview_share && !ctx.input(|i| i.pointer.any_down()) {
+            self.prefs.font_preview_share = e.share;
+            self.prefs.save();
+        }
         match shown.inner {
             Some(true) => {
                 let mut spec = e.spec(e.chosen);
@@ -774,7 +801,8 @@ impl Explorer {
         let shown: Vec<_> = panes.iter().flatten().map(|&i| self.key(i)).collect();
         previews.poll(&ctx, self.revision, &shown);
         let area_h = (available.y - 242.).clamp(210., 570.);
-        let selected_h = (area_h * 0.38).clamp(126., 210.);
+        let selected_h = preview_height(area_h, self.share);
+        let top = ui.cursor().min;
         ui.horizontal(|ui| {
             let gap = ui.spacing().item_spacing.x;
             let pane_w = if compare { (width - gap) / 2. } else { width };
@@ -790,8 +818,13 @@ impl Explorer {
             }
         });
         ui.add_space(2.);
-        let list_h = area_h - selected_h - 8.;
+        let list_h = area_h - selected_h - SPLIT;
+        let between = Rect::from_min_max(
+            pos2(top.x, top.y + selected_h),
+            pos2(top.x + width, ui.cursor().top()),
+        );
         self.list(ui, &mut previews, &listed, list_h, reset);
+        self.split(ui, between, area_h, selected_h);
         let run = !empty && ready;
         let shown: Vec<_> = self
             .panes()
@@ -842,6 +875,36 @@ impl Explorer {
         });
         self.previews = Some(previews);
         choice
+    }
+
+    /// The bar between the preview and the list: dragged, it makes one
+    /// taller and the other shorter; double-clicked, it goes back to where
+    /// it started.
+    fn split(&mut self, ui: &egui::Ui, bar: Rect, area_h: f32, selected_h: f32) {
+        let r = ui.interact(
+            bar.expand2(vec2(0., 2.)),
+            ui.scope_id().with("split"),
+            Sense::click_and_drag(),
+        );
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Splitter, true, tr("Preview height")));
+        if r.hovered() || r.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+            ui.painter().hline(
+                bar.x_range(),
+                bar.center().y,
+                egui::Stroke::new(2., theme::pal_ui(ui).accent),
+            );
+        }
+        if r.drag_started() {
+            self.split_from = selected_h;
+        }
+        if let Some(by) = r.total_drag_delta().filter(|_| r.dragged()) {
+            let share = (self.split_from + by.y) / area_h;
+            self.share = Some(preview_height(area_h, Some(share)) / area_h);
+        }
+        if r.double_clicked() {
+            self.share = None;
+        }
     }
 
     fn selected(
@@ -1386,6 +1449,62 @@ mod tests {
             h.state().lettering.new.as_ref().unwrap().font,
             "Dancing Script"
         );
+    }
+
+    #[test]
+    fn font_explorer_bar_shares_the_room_between_the_preview_and_the_list() {
+        let mut s = Studio::with_file(None, None);
+        s.lettering.new = Some(lettering());
+        s.open_font_explorer();
+        let mut h = Harness::builder()
+            .with_size(vec2(1360., 860.))
+            // (Quick enough for two clicks to be a double click.)
+            .with_step_dt(1. / 60.)
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(6);
+        let bar = |h: &Harness<'_, Studio>| h.get_by_label("Preview height").rect().center();
+        let buttons = |h: &Harness<'_, Studio>| h.get_by_label("Use Font").rect();
+        let drag = |h: &mut Harness<'_, Studio>, by: f32| {
+            let at = bar(h);
+            h.drag_at(at);
+            h.run_steps(2);
+            for k in 1..=4 {
+                h.hover_at(at + vec2(0., by * k as f32 / 4.));
+                h.run_steps(2);
+            }
+            h.drop_at(at + vec2(0., by));
+            h.run_steps(3);
+        };
+        let (start, foot) = (bar(&h), buttons(&h));
+        // It follows the pointer, and the window stays as it is.
+        drag(&mut h, 90.);
+        assert!((bar(&h).y - start.y - 90.).abs() < 2., "{start:?} {:?}", bar(&h));
+        assert_eq!(buttons(&h), foot);
+        // Kept for the next time it opens.
+        let share = h.state().prefs.font_preview_share;
+        assert!(share.is_some());
+        h.get_by_label("Cancel").click();
+        h.run_steps(3);
+        h.state_mut().open_font_explorer();
+        h.run_steps(6);
+        assert!((bar(&h).y - start.y - 90.).abs() < 2.);
+        // Neither can be dragged away.
+        drag(&mut h, 900.);
+        let low = bar(&h).y;
+        assert!(low < foot.top() - LIST_MIN, "{low}");
+        drag(&mut h, -900.);
+        assert!(bar(&h).y < start.y && low - bar(&h).y > 100.);
+        // A double click puts it back.
+        let at = bar(&h);
+        for _ in 0..2 {
+            h.drag_at(at);
+            h.step();
+            h.drop_at(at);
+            h.step();
+        }
+        h.run_steps(3);
+        assert_eq!(h.state().prefs.font_preview_share, None);
+        assert_eq!(bar(&h), start);
     }
 
     #[test]

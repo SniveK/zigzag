@@ -150,6 +150,7 @@ impl Studio {
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
                         ui.set_min_width(200.0);
+                        ui.checkbox(&mut self.ws.view_tools.rulers, tr("Rulers"));
                         ui.checkbox(&mut self.ws.view_tools.grid, tr("Grid"));
                         ui.checkbox(&mut self.ws.view_tools.points, tr("Needle points"));
                         if ui

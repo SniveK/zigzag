@@ -619,7 +619,7 @@ msgstr "Hình"
 msgid "Stitch Lines"
 msgstr "Đường mũi"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "Thước"
 
@@ -6925,6 +6925,10 @@ msgstr "Cạnh nhau"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "Dùng phông chữ"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "Chiều cao bản xem trước"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

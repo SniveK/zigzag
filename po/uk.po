@@ -625,7 +625,7 @@ msgstr "Фігури"
 msgid "Stitch Lines"
 msgstr "Лінії стібків"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "Лінійки"
 
@@ -7351,6 +7351,10 @@ msgstr "Поруч"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "Вибрати шрифт"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "Висота перегляду"
 
 #, python-brace-format
 #: src/studio/font_explorer.rs src/studio/fonts.rs

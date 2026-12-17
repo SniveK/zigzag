@@ -8,7 +8,8 @@
   fonts that lack characters in the preview text unless you select
   **Show incompatible fonts**. BX fonts start at their digitized height.
   The preview and **Use Font** follow your edits, with a warning when
-  the scale may affect stitch quality.
+  the scale may affect stitch quality. Drag the bar between the preview
+  and the list to make either taller; double-click it to put it back.
   Text in a font you don't have keeps it until you pick another.
 - **Knife** and **Eraser** split satin columns across both rails and
   keep the rungs with their sections. **Divide** separates the remaining
@@ -31,6 +32,7 @@
 - The **Shapes** view no longer draws long spikes out of the hair-thin
   tips a traced image can have.
 - The Skitch and Send windows' menu has the same ≡ button as the panels.
+- **View Options** (above the canvas) has **Rulers**, as the View menu does.
 - Windows file dialogs open over Studio. Move between open menus by
   moving the pointer over their titles.
 - Quit works while a dialog is open, and asks about unsaved changes.

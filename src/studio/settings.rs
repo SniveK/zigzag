@@ -219,6 +219,9 @@ pub struct Prefs {
     pub template_margin_mm: f64,
     pub template_paper: zigzag::formats::template::Paper,
     pub template_colors: bool,
+    /// Font Explorer: how much of the room its preview takes, of what it
+    /// shares with the list. None until the bar between them is moved.
+    pub font_preview_share: Option<f32>,
     path: Option<PathBuf>,
 }
 
@@ -269,6 +272,7 @@ impl Default for Prefs {
             template_margin_mm: zigzag::formats::template::MARGIN_DEFAULT_MM,
             template_paper: zigzag::formats::template::Paper::A4,
             template_colors: true,
+            font_preview_share: None,
             path: None,
         }
     }
@@ -441,6 +445,10 @@ impl Prefs {
         {
             p.template_paper = paper;
         }
+        p.font_preview_share = v["font_preview_share"]
+            .as_f64()
+            .filter(|share| (0.0..=1.0).contains(share))
+            .map(|share| share as f32);
         if let Some(on) = v["template_colors"].as_bool() {
             p.template_colors = on;
         }
@@ -576,7 +584,7 @@ impl Prefs {
     /// These settings written to `path` (their own file, or a copy for a
     /// lesson's rehearsal).
     pub(crate) fn write(&self, path: &std::path::Path) {
-        let v = serde_json::json!({
+        let mut v = serde_json::json!({
             "language": self.language,
             "installer_language": self.installer_language,
             "appearance": self.appearance.id(),
@@ -619,6 +627,8 @@ impl Prefs {
             "template_paper": self.template_paper.name(),
             "template_colors": self.template_colors,
         });
+        // (On its own: `json!` takes no more than it has.)
+        v["font_preview_share"] = self.font_preview_share.into();
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -2532,6 +2542,26 @@ mod tests {
         h.get_by_label("Reset").click();
         h.run_steps(4);
         assert_eq!(h.state().prefs.preview_thread_mm, PREVIEW_THREAD_DEFAULT_MM);
+    }
+
+    #[test]
+    fn rulers_turn_on_and_off_in_view_options() {
+        use egui_kittest::kittest::Queryable;
+        let s = Studio::with_file(None, None);
+        let before = s.ws.view_tools.rulers;
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(1360.0, 860.0))
+            .build_ui_state(|ui, s: &mut Studio| s.frame(ui), s);
+        h.run_steps(5);
+        h.get_by_label("View Options").click();
+        h.run_steps(5);
+        let (rulers, grid) = (h.get_by_label("Rulers").rect(), h.get_by_label("Grid").rect());
+        assert!(rulers.bottom() <= grid.top());
+        for on in [!before, before] {
+            h.get_by_label("Rulers").click();
+            h.run_steps(4);
+            assert_eq!(h.state().ws.view_tools.rulers, on);
+        }
     }
 
     #[test]

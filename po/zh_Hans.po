@@ -619,7 +619,7 @@ msgstr "形状"
 msgid "Stitch Lines"
 msgstr "针迹线"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "标尺"
 
@@ -6925,6 +6925,10 @@ msgstr "并排"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "使用字体"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "预览高度"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

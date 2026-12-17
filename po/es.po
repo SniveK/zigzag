@@ -619,7 +619,7 @@ msgstr "Formas"
 msgid "Stitch Lines"
 msgstr "Líneas de puntada"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "Reglas"
 
@@ -7009,6 +7009,10 @@ msgstr "Lado a lado"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "Usar fuente"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "Altura de la vista previa"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

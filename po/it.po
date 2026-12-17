@@ -619,7 +619,7 @@ msgstr "Forme"
 msgid "Stitch Lines"
 msgstr "Linee punti"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "Righelli"
 
@@ -7009,6 +7009,10 @@ msgstr "Affiancati"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "Usa carattere"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "Altezza anteprima"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

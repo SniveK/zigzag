@@ -616,7 +616,7 @@ msgstr ""
 msgid "Stitch Lines"
 msgstr ""
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr ""
 
@@ -7005,6 +7005,10 @@ msgstr ""
 
 #: src/studio/font_explorer.rs
 msgid "Use Font"
+msgstr ""
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
 msgstr ""
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs

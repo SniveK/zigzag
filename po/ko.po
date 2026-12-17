@@ -619,7 +619,7 @@ msgstr "도형"
 msgid "Stitch Lines"
 msgstr "스티치 선"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "눈금자"
 
@@ -6925,6 +6925,10 @@ msgstr "나란히"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "글꼴 사용"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "미리보기 높이"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

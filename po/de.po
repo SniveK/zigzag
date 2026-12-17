@@ -617,7 +617,7 @@ msgstr "Formen"
 msgid "Stitch Lines"
 msgstr "Stichlinien"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "Lineale"
 
@@ -7007,6 +7007,10 @@ msgstr "Nebeneinander"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "Schrift verwenden"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "Vorschauhöhe"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

@@ -619,7 +619,7 @@ msgstr "シェイプ"
 msgid "Stitch Lines"
 msgstr "ステッチ線"
 
-#: src/studio/commands.rs
+#: src/studio/chrome.rs src/studio/commands.rs
 msgid "Rulers"
 msgstr "定規"
 
@@ -6925,6 +6925,10 @@ msgstr "左右に並べる"
 #: src/studio/font_explorer.rs
 msgid "Use Font"
 msgstr "このフォントを使用"
+
+#: src/studio/font_explorer.rs
+msgid "Preview height"
+msgstr "プレビューの高さ"
 
 #: src/studio/font_explorer.rs src/studio/fonts.rs
 msgid "The font {font} isn't on this computer: a stand-in is shown."

@@ -1090,12 +1090,7 @@ impl Document {
         else {
             bail!("the added SVG has nothing visible in it");
         };
-        // Normalize: usvg resolves CSS, <use>, units and transforms into plain elements.
-        let normalized = frag.to_string(&usvg::WriteOptions {
-            preserve_text: true,
-            ..Default::default()
-        });
-        let normalized = normalized.replace(svg::HAIRLINE_WRITTEN, "");
+        let normalized = svg::normalized_for_placement(&frag)?;
         // usvg drops private attributes. Carry the original threads by
         // path id before prepare_ids disambiguates a second placement.
         use crate::formats::read::{THREAD_ATTR, VP3_ATTR};
@@ -2678,6 +2673,39 @@ mod tests {
         );
         let again = Document::from_svg(&d.to_svg().unwrap(), "t", None).unwrap();
         assert_eq!(again.shapes.len(), before);
+    }
+
+    #[test]
+    fn placing_artwork_keeps_black_strokes_that_match_the_text_hairline() {
+        // At this scale 0.0123 user units is a 1.23 mm stroke.
+        let check = |letters: &str, objects: usize, strokes: usize| {
+            let art = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 .6 .4">
+                    <path id="edge_run" d="M.1 .26H.5" fill="none" stroke="#000000" stroke-width="0.0123"/>
+                    {letters}
+                </svg>"##
+            );
+            let mut d = Document::empty();
+            let added = d.add_svg(&art, Placement::default()).unwrap();
+            assert_eq!(added.len(), objects);
+            let saved = d.to_svg().unwrap();
+            assert_eq!(saved.matches(r#"stroke-width="0.0123""#).count(), strokes, "{saved}");
+            assert!(!saved.contains("stroke-opacity"), "{saved}");
+            let reopened = Document::from_svg(&saved, "placed", None).unwrap();
+            assert_eq!(reopened.shapes.len(), objects);
+            assert!(reopened.plan().bounds().width() >= 399.0);
+        };
+        check("", 1, 1);
+        if std::env::var_os("ZIGZAG_FONT_DIR").is_none() {
+            // One letter needs the temporary stroke. The other has its own.
+            check(
+                r##"<text id="letter" x=".08" y=".2" font-family="Hershey Sans" font-size=".1">I</text>
+                    <text id="other" x=".3" y=".2" font-family="Hershey Sans" font-size=".1"
+                          stroke="#000000" stroke-width="0.0123">I</text>"##,
+                3,
+                2,
+            );
+        }
     }
 
     #[test]

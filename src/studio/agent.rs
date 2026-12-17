@@ -7097,6 +7097,7 @@ mod tests {
     /// A message sent while the stitches are still being planned on the
     /// worker waits for them, in the box, and goes when they're in: the
     /// plan isn't made on the spot instead, the window held up for it.
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn a_message_sent_while_the_stitches_are_planned_waits_for_them() {
         let _env = AGENT_ENV.lock().unwrap_or_else(|e| e.into_inner());
@@ -7149,6 +7150,7 @@ mod tests {
 
     /// What's written while the agent works waits, and goes as one message
     /// when its turn ends; what's being written then stays in the box.
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn messages_written_while_it_works_go_when_its_turn_ends() {
         let _env = AGENT_ENV.lock().unwrap_or_else(|e| e.into_inner());
@@ -7217,6 +7219,7 @@ mod tests {
     /// else: that's stopped, and the message goes at once, the bar showing
     /// it's being thought about (a spinner where the send button is), then
     /// the answer.
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn a_message_on_the_lesson_bar_goes_at_once_while_the_teacher_works() {
         use egui_kittest::kittest::Queryable;
@@ -7267,6 +7270,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn send_now_on_a_queued_message_stops_the_turn_and_sends_it() {
         use egui_kittest::kittest::Queryable;
@@ -7384,6 +7388,7 @@ mod tests {
         assert_eq!(a.prompt, "first\n\nsecond\n\ndraft");
     }
 
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn runs_an_agent_program_and_streams_its_output() {
         let _env = AGENT_ENV.lock().unwrap_or_else(|e| e.into_inner());
@@ -7466,6 +7471,7 @@ mod tests {
     /// to one of them, with that one's conversation, brief and tools, and
     /// a line or two on what the other did since; neither is given the
     /// other's instructions or carries on the other's session.
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn the_teacher_and_the_work_agent_are_two_agents() {
         let _env = AGENT_ENV.lock().unwrap_or_else(|e| e.into_inner());
@@ -7653,6 +7659,7 @@ mod tests {
     /// already, answered with a click that goes as the person's message
     /// (with what the agent is to do), and passed over by a message
     /// written instead.
+    #[cfg(unix)] // (The stand-in agent is a shell script.)
     #[test]
     fn teach_me_or_do_it_is_asked_in_the_chat_and_a_click_answers() {
         use egui_kittest::kittest::Queryable;
@@ -7959,7 +7966,12 @@ mod tests {
         // A pointer press and release over each, as a mouse does (not an
         // accessibility click, which goes straight to the widget).
         let opened = |h: &mut egui_kittest::Harness<'_, crate::app::Studio>, label: &str| -> bool {
-            let at = h.get_by_label(label).rect().center();
+            // (The lowest: Windows and Linux have a Help menu at the top.)
+            let at = h
+                .query_all_by_label(label)
+                .map(|n| n.rect().center())
+                .max_by(|a, b| a.y.total_cmp(&b.y))
+                .expect(label);
             h.hover_at(at);
             h.step();
             h.drag_at(at);

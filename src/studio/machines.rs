@@ -1156,6 +1156,8 @@ mod tests {
         h.get_by_label("Show advanced settings").click();
         h.run_steps(3);
         assert!(h.state().prefs.advanced);
+        h.get_by_label("Dark").scroll_to_me();
+        h.run_steps(20);
         h.get_by_label("Dark").click();
         h.run_steps(3);
         assert_eq!(
